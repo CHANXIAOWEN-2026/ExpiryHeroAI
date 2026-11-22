@@ -1,6 +1,17 @@
 # ExpiryHero AI · WIX1002 course version
 
-The only user role is **student**. Each student manages one kitchen, learns which grocery lot to use first, and sees how much food was eaten or discarded. The registered track is **Track 7 · Community & Social Impact**. The weekly report helps students reduce waste (**SDG 12 · Responsible Consumption and Production**). Students can offer surplus food to roommates or a community group so someone else can use it (**SDG 2 · Zero Hunger**). [Competition](https://hackathon.ilmu.ai/competitions/3)
+The only user role is **student**. Each student manages one kitchen, learns which grocery lot to use first, and sees how much food was eaten or discarded. The weekly report helps students reduce waste (**SDG 12 · Responsible Consumption and Production**). Students can offer surplus food to roommates or a community group so someone else can use it (**SDG 2 · Zero Hunger**). [Competition](https://hackathon.ilmu.ai/competitions/3)
+
+## Team
+
+**404 ERROR** · **Track 7 · Community & Social Impact** · **GroupNo（待定）**
+
+| Member | Module |
+| --- | --- |
+| CHAN XIAO WEN (xw) | Team leader, console and Swing interfaces |
+| ERICA KEOK JENG JENG (Erica) | Inventory |
+| CHIN LI SHAN (ls) | Waste tracking and learning challenge |
+| LIU YIJUN (Yj) | AI features |
 
 ## Run the client
 
