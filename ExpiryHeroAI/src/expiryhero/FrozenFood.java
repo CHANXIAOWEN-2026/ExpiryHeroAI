@@ -1,9 +1,10 @@
 package expiryhero;
 
 /** Module owner: Erica. A seven-day planning reminder gives time to schedule a frozen item. */
-public class FrozenFood extends FoodItem {
+public class FrozenFood extends GroceryItem {
     /** Pass this lot's six input values to the shared food constructor. */
-    public FrozenFood(int id, String name, String category, int quantity, String expiryDate, double price) {
+    public FrozenFood(int id, String name, String category, int quantity,
+            String expiryDate, double price) {
         super(id, name, category, quantity, expiryDate, price);
     }
 

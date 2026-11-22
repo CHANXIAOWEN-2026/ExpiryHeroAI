@@ -29,7 +29,7 @@ public class DateHelper {
         return true;
     }
 
-    /** The only method that works with LocalDate. Impossible printed dates are rejected. */
+    /** The sole method that calculates with LocalDate. It rejects impossible printed dates. */
     public static int daysLeft(String printedDate) {
         if (!hasDateFormat(printedDate)) {
             throw new InvalidInputException("Enter a printed date in YYYY-MM-DD format.");
@@ -39,12 +39,13 @@ public class DateHelper {
             LocalDate today = LocalDate.now();
             // Subtract whole calendar days. Today gives zero and yesterday gives minus one.
             return (int) (expiry.toEpochDay() - today.toEpochDay());
-        } catch (DateTimeParseException ex) {
+        }
+        catch (DateTimeParseException ex) {
             throw new InvalidInputException("Enter a real calendar date in YYYY-MM-DD format.");
         }
     }
 
-    /** Store the local transaction date in the same format as the printed date. */
+    /** Store the local action date in the same format as the printed date. */
     public static String today() {
         SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd", Locale.ENGLISH);
         return format.format(new Date());

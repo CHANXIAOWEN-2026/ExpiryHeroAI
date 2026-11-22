@@ -1,53 +1,60 @@
 # ExpiryHero AI · WIX1002 course version
 
-A four-person Java project for the Student Learning & Education track. A student records groceries, practises choosing which lot to use first, and sees the RM value of food eaten or discarded. The team links these decisions to **SDG 12, Responsible Consumption and Production**. [Competition](https://hackathon.ilmu.ai/competitions/3)
+A student manages one kitchen, learns which grocery lot to use first, and sees how much food was eaten or discarded. The inventory challenge supports the registered **Student Learning & Education** track. The weekly report connects students' food decisions with **SDG 12, Responsible Consumption and Production**. [Competition](https://hackathon.ilmu.ai/competitions/3)
 
-## Run in NetBeans
+## Run the client
 
-1. Open the inner **ExpiryHeroAI** folder containing `build.xml` and `nbproject`. Use JDK 17 or newer.
-2. Press **F6**. The main class is `expiryhero.ConsoleApp`. Enter a number in NetBeans Output. **14 About** explains the track and SDG.
-3. **13 Open GUI** hands this session to xw's Swing window. Both interfaces use the same application object. To return to the text interface, close the window and press F6 again.
+1. In NetBeans, open the inner **ExpiryHeroAI** folder containing `build.xml` and `nbproject`. Use JDK 17 or newer. If switching from the earlier course build, use **Clean and Build** once.
+2. Press **F6** for the Scanner menu. Enter **14** for About, **11** for the challenge, or **0** to exit.
+3. Enter **13** to open the Swing window with the current kitchen. Its Inventory tab operates on the same lots. Its Dashboard shows reports, AI suggestions and learning progress. Close the window and run again to return to the console.
 
-Building the project creates `dist-course/ExpiryHeroAI.jar` inside the inner project folder. With JDK 17 installed, you can also run `java -jar path/to/ExpiryHeroAI.jar` from a terminal.
-
-The files below live in the **working directory**. NetBeans normally uses the inner project folder. One folder represents one student's local kitchen. Run one copy at a time. The course version has its own flat text format. To test it alongside an older desktop build, give it a separate working directory.
+Clean and Build produces `dist-course/ExpiryHeroAI.jar` in the inner folder. It can also be run using `java -jar path/to/ExpiryHeroAI.jar`. The working directory determines where the kitchen files live. In NetBeans this is normally the inner project folder. Use a separate empty folder for a fresh demonstration and run one copy per kitchen.
 
 ## A short classroom demonstration
 
-Add a Fresh lot of tofu, quantity 2, RM3.50 each, dated today. Add a second Packaged lot of bread with a later date. View the inventory and search for tofu. Start a challenge and choose a lot by its printed date. Request a recipe, record one tofu unit as eaten and the other as discarded, then export the weekly report. In an otherwise empty kitchen, the result is **RM3.50 used, RM3.50 discarded, and a 50.00% waste rate**. Restart and check the remaining bread, the report and the saved score.
+Add two units of fresh Tofu at RM 3.50 each, dated today. Add one packaged Bread with a later date. Start a challenge and explain which printed date comes first. Request a recipe. Record one tofu as eaten and one as discarded. Display the stock, export the weekly report, then restart. The bread is still on the shelf, the tofu has two movement rows, and the report shows **RM 3.50 used, RM 3.50 wasted and a 50.00% waste rate**. The learning score survives too.
 
-- The quantity is a count of whole units defined consistently for that lot. The price is RM per unit. A correction edits or deletes a lot. An actual use or disposal records activity.
-- The food type chooses the warning threshold. Fresh food warns from 2 days, packaged food from 3, and frozen food from 7. Today counts as 0. A passed printed date is marked **Past Date** and excluded from use and recipes. Storage tips support discussion. The student still checks the package and storage conditions.
-- The report includes today and the six preceding calendar dates. Unit waste rate is discarded units divided by all eaten and discarded units. Value waste rate uses the corresponding RM amounts. A zero denominator displays **N/A**. Later price changes do not change an earlier movement.
+- One lot uses whole units and one purchase price per unit. Editing or deleting a mistaken entry is a correction. Recording use or waste logs the actual quantity.
+- Today counts as zero days left. Fresh food warns at two days, packaged at three and frozen at seven. Past-date lots stay visible and can be discarded. Recipes and the use action require an in-date lot. The student also checks its condition and the package's storage instructions.
+- A report covers today and the six preceding calendar dates. Unit waste rate is discarded units divided by all recorded units. Value waste rate uses RM amounts. A zero denominator displays **N/A**. Historical amounts use the price stored with each movement.
+
+## Plain text files
+
+All files use UTF-8. Dates are strings in `YYYY-MM-DD` format. The two tables on disk have **no header** and use one row per line. The vertical bar separates fields, so names and categories must fit on one line and cannot contain a vertical bar.
+
+| File | What a row contains | When it changes |
+| --- | --- | --- |
+| `groceries.txt` | `id\|type\|name\|category\|quantity\|expiryDate\|price` | Each successful stock change rewrites the current inventory. Lots with zero units disappear. Startup reads one active lot per row. |
+| `waste_log.txt` | `date\|id\|name\|USED or WASTED\|quantity\|price` | Eating and discarding append a movement with the unit price at that time. The weekly report reads only this file. |
+| `progress.txt` | A single `1` for a correct answer or `0` for an incorrect one | Each completed challenge appends one mark. The score counts marks on disk. |
+| `ai_log.txt` | Local timestamp in square brackets, then source, feature name and the complete answer; a blank line ends the entry | Both AI features save the text before the screen displays it, including offline replies. |
+| `report.txt` | Report ending date, used and discarded units and RM, followed by waste rates by units and by value | Menu 8 or the GUI Export report button overwrites the previous export. |
+| `config.txt` | One `NAME=value` setting per line. Use `API_KEY` and optionally `MODEL`. | The evaluator edits this local file. Git ignores it. |
+
+For example, this **current inventory** row represents one unit of tofu:
+
+```text
+1|Fresh|Tofu|Protein|1|2026-12-10|3.5
+```
+
+A **movement** looks like this:
+
+```text
+2026-12-09|1|Tofu|USED|1|3.5
+```
+
+The next ID is the highest **current** ID plus one, or 1 on an empty shelf. A former ID can be reused. Each movement keeps its own name and original price so reuse or editing cannot change an old report. The file preserves the entered numeric price, and the screen formats RM to two decimal places.
+
+**Using data from the first course version (`541008b`).** That version stored action rows in `groceries.txt`. Keep a copy of its whole kitchen and use a new folder for this version. To carry over an old kitchen manually, use the previous version's menu 2 to read the final stock and enter the seven fields per remaining lot in the new inventory file. In the old file, a U or W row stored the action, date, ID, name, quantity and price. Copy those movements to the new log in the order shown above, spelling the action USED or WASTED. The existing progress and AI logs keep their formats.
 
 ## Configure ILMU for judging
 
-Copy `ExpiryHeroAI/config.example.txt` to **config.txt** in the working directory. Set `API_KEY` locally. The optional `MODEL` must be available to that account. The default is `ilmu-mini-v3.3`. The app sends the prompt to the official chat-completions endpoint using HTTPS. The recipe sends near-expiry ingredient data. Waste advice sends the seven-day report. [ILMU quickstart](https://docs.ilmu.ai/docs/getting-started/quickstart.md)
+Copy the project's `config.example.txt` to **config.txt** in the working directory. Fill in a valid team `API_KEY`. The default model is `ilmu-mini-v3.3`; the optional `MODEL` setting selects a model available to that account. Menu **9** sends up to three eligible grocery lots; **10** sends the seven-day totals for three suggestions. A successful reply is labelled **ILMU online**. [ILMU Quickstart](https://docs.ilmu.ai/docs/getting-started/quickstart.md)
 
-For an offline demonstration, leave the key empty. The screen explains the connection or key problem, identifies the source as offline rules and continues the menu. With no eligible ingredient, the recipe feature explains why locally. To verify live access, choose **9 AI recipe** with a qualifying lot, or **10 AI waste advice**, then look for the **ILMU online** label and the matching log entry. Keep the real key on the judge's computer.
+For an offline demonstration, leave the key empty or omit the file. When an AI feature finds no key, the screen says **AI is offline (no API key in config.txt). Showing a local suggestion instead.** The feature explains connection failures and timeouts too. When there are no suitable ingredients, the recipe feature explains this inventory result locally.
 
-## Text formats
+## Team documents
 
-All project data is UTF-8. Dates use `YYYY-MM-DD`. Decimal money uses a full stop. The files are created as needed.
-
-| File | Format |
-| --- | --- |
-| `config.txt` | One `NAME=value` setting per line. Example setting names are `API_KEY` and `MODEL`. Git ignores this local file. |
-| `groceries.txt` | One action per line, oldest first. Fields are separated by a vertical bar. The table below gives the exact order. Names and categories cannot contain that separator or a line break. |
-| `progress.txt` | One completed answer per line. `1` means correct and `0` means incorrect. Sum the ones and count the lines to recover the score. |
-| `ai_log.txt` | Each entry starts with a local timestamp in brackets plus the answer source and feature name. The following lines hold the displayed answer. A blank line separates entries. Offline replies are labelled too. |
-| `report.txt` | Human-readable report, with the ending date, eaten quantity/value, discarded quantity/value and both waste rates on labelled lines. Each export writes the current report over the previous one. |
-
-| First field in groceries.txt | Fields, in order |
-| --- | --- |
-| A or E | action, lot ID, type, grocery name, category, quantity, printed date, unit price in RM |
-| D | action, lot ID |
-| U or W | action, action date, lot ID, grocery name at the time, quantity moved, unit price in RM at the time |
-
-Example rows are `A|1|Fresh|Tofu|Protein|2|2026-12-10|3.50` and `U|2026-12-09|1|Tofu|1|3.50`. On restart the manager follows the rows in order. **U** means eaten and **W** means discarded. One movement supplies both the stock deduction and the report entry. Reaching zero removes the lot from the active array. This format supports 100 active lots.
-
-## Team handoff
-
-- [要求检查表](要求检查表.md) maps the assignment to files, methods and verification.
-- [分工与讲解](分工与讲解.md) explains each person's code and provides viva practice questions.
-- [Yj 的 feature-ai 文件清单](Yj_AI分支交接.md) separates Yj's files from the integration points the team shares.
+- [要求检查表](要求检查表.md) connects each competition requirement to source and a demonstration.
+- [分工与讲解](分工与讲解.md) explains each member's methods and includes viva practice questions.
+- [Yj 的 feature-ai 交接](Yj_AI分支交接.md) lists the AI files, shared interfaces and selective Git steps.

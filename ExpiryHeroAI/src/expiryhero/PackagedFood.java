@@ -1,9 +1,10 @@
 package expiryhero;
 
 /** Module owner: Erica. A three-day reminder helps the kitchen plan a packaged-food meal. */
-public class PackagedFood extends FoodItem {
+public class PackagedFood extends GroceryItem {
     /** Pass this lot's six input values to the shared food constructor. */
-    public PackagedFood(int id, String name, String category, int quantity, String expiryDate, double price) {
+    public PackagedFood(int id, String name, String category, int quantity,
+            String expiryDate, double price) {
         super(id, name, category, quantity, expiryDate, price);
     }
 

@@ -1,8 +1,9 @@
 package expiryhero;
 
+import java.time.LocalDate;
 import java.util.Locale;
 
-/** Module owner: Erica. One stock batch has one printed date and one price per unit in RM. */
+/** Module owner: Erica. One batch has a name, an amount and a date from its packaging. */
 public class GroceryItem {
     private final int id;
     private final String name;
@@ -11,13 +12,14 @@ public class GroceryItem {
     private final String expiryDate;
     private final double price;
 
-    /** The original six-argument contract stays usable for an ordinary grocery. */
-    public GroceryItem(int id, String name, String category, int quantity, String expiryDate, double price) {
+    /** User interfaces pass the printed date as YYYY-MM-DD text. */
+    public GroceryItem(int id, String name, String category, int quantity,
+            String expiryDate, double price) {
         if (id < 1) {
             throw new InvalidInputException("A lot ID must be positive.");
         }
-        if (!Double.isFinite(price) || price < 0 || price != Math.round(price * 100) / 100.0) {
-            throw new InvalidInputException("Use a non-negative price with at most two decimal places.");
+        if (!Double.isFinite(price) || price < 0) {
+            throw new InvalidInputException("Enter a non-negative price.");
         }
         this.id = id;
         this.name = checkedText(name, "Grocery name");
@@ -28,16 +30,18 @@ public class GroceryItem {
         this.price = price;
     }
 
-    /** The vertical bar separates fields in the journal, so a name or category cannot contain it. */
+    /** Accept the group leader's LocalDate example and reuse the same text constructor. */
+    public GroceryItem(int id, String name, String category, int quantity,
+            LocalDate expiryDate, double price) {
+        this(id, name, category, quantity, expiryDate.toString(), price);
+    }
+
     private static String checkedText(String value, String label) {
         if (value == null || value.trim().isEmpty()) {
             throw new InvalidInputException(label + " is required.");
         }
-        for (int i = 0; i < value.length(); i++) {
-            char letter = value.charAt(i);
-            if (letter == '|' || Character.isISOControl(letter)) {
-                throw new InvalidInputException(label + " cannot contain a vertical bar or a line break.");
-            }
+        if (value.contains("|") || value.contains("\n") || value.contains("\r")) {
+            throw new InvalidInputException(label + " must fit in one text-file field.");
         }
         return value.trim();
     }
@@ -66,7 +70,6 @@ public class GroceryItem {
         return price;
     }
 
-    /** A zero remaining quantity means that the manager removes this lot. */
     public void setQuantity(int quantity) {
         if (quantity < 1) {
             throw new InvalidInputException("Quantity must be at least 1.");
@@ -78,7 +81,7 @@ public class GroceryItem {
         return DateHelper.daysLeft(expiryDate);
     }
 
-    /** Subclasses can start their reminder earlier or later. All past dates share one status. */
+    /** Today is day zero. The actual food type supplies its own warning period. */
     public String getExpiryStatus() {
         long days = getDaysUntilExpiry();
         if (days < 0) {
@@ -102,7 +105,7 @@ public class GroceryItem {
         return "Grocery";
     }
 
-    /** Choose the real food class when the user or a saved row supplies a type name. */
+    /** Rebuild the same food type when reading the seven fields from the inventory. */
     static GroceryItem fromType(String type, int id, String name, String category,
                                 int quantity, String expiry, double price) {
         if ("Fresh".equalsIgnoreCase(type)) {
@@ -120,31 +123,28 @@ public class GroceryItem {
         throw new InvalidInputException("Choose Fresh, Packaged or Frozen.");
     }
 
-    /** A and E have the same seven item fields. The manager already checked the count. */
     static GroceryItem fromFields(String[] fields) {
-        int id = Integer.parseInt(fields[1]);
-        int units = Integer.parseInt(fields[5]);
-        double price = Double.parseDouble(fields[7]);
-        return fromType(fields[2], id, fields[3], fields[4], units, fields[6], price);
+        int id = Integer.parseInt(fields[0]);
+        int units = Integer.parseInt(fields[4]);
+        double price = Double.parseDouble(fields[6]);
+        return fromType(fields[1], id, fields[2], fields[3], units, fields[5], price);
     }
 
-    String stockRow(String action) {
-        return action + "|" + id + "|" + getType() + "|" + name + "|" + category + "|"
-                + quantity + "|" + expiryDate + "|" + priceText();
-    }
-
-    String movementRow(String action, String date, int units) {
-        return action + "|" + date + "|" + id + "|" + name + "|" + units + "|" + priceText();
+    String stockRow() {
+        return id + "|" + getType() + "|" + name + "|" + category + "|"
+                + quantity + "|" + expiryDate + "|" + Double.toString(price);
     }
 
     public String priceText() {
         return String.format(Locale.ROOT, "%.2f", price);
     }
 
-    /** Use ISO dates to compare dates first, then break a tie with the permanent lot ID. */
     boolean comesBefore(GroceryItem other) {
-        int result = expiryDate.compareTo(other.expiryDate);
-        return result < 0 || (result == 0 && id < other.id);
+        int result = expiryDate.compareTo(other.getExpiryDate());
+        if (result == 0) {
+            return id < other.getId();
+        }
+        return result < 0;
     }
 
     boolean matches(String search) {
@@ -169,16 +169,5 @@ public class GroceryItem {
         if (!wasted && actionDate.compareTo(expiryDate) > 0) {
             throw new InvalidInputException("A past-date lot cannot be recorded as used.");
         }
-    }
-
-    /** Replaying yesterday's receipt uses yesterday's date and price. */
-    int recordedUnits(String[] fields) {
-        DateHelper.daysLeft(fields[1]);
-        if (!name.equals(fields[3]) || price != Double.parseDouble(fields[5])) {
-            throw new InvalidInputException("The recorded name or price does not match this lot.");
-        }
-        int units = Integer.parseInt(fields[4]);
-        checkMovement(units, fields[0].equals("W"), fields[1]);
-        return units;
     }
 }

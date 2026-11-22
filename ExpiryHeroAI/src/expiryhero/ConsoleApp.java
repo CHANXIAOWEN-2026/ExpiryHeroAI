@@ -4,10 +4,7 @@ import java.io.IOException;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
-/**
- * Module owner: xw (the two user interfaces).
- * NetBeans starts here. One application object is passed to either interface.
- */
+/** xw: the Scanner menu and the Swing window share one kitchen. */
 public class ConsoleApp {
     private final Scanner input;
     private final ExpiryHeroAI app;
@@ -18,22 +15,26 @@ public class ConsoleApp {
         this.app = app;
     }
 
-    /** Start in the text menu so a judge can test every feature with the keyboard. */
+    /** F6 starts the text menu. A single Scanner reads all keyboard input. */
     public static void main(String[] args) {
-        try (Scanner keyboard = new Scanner(System.in)) {
+        Scanner keyboard = new Scanner(System.in);
+        try {
             ExpiryHeroAI kitchen = new ExpiryHeroAI();
             ConsoleApp console = new ConsoleApp(keyboard, kitchen);
             console.runMenu();
-        } catch (IOException error) {
-            System.out.println("Could not load the kitchen: " + error.getMessage());
-        } catch (InvalidInputException error) {
+        }
+        catch (InvalidInputException error) {
             System.out.println("Check the saved kitchen data: " + error.getMessage());
-        } catch (NoSuchElementException endOfInput) {
+        }
+        catch (NoSuchElementException endOfInput) {
             System.out.println("Input closed. Completed actions have been saved.");
+        }
+        finally {
+            keyboard.close();
         }
     }
 
-    /** Recover from one bad entry or failed file operation and show the menu again. */
+    /** A failed action shows an explanation, then returns to the menu. */
     private void runMenu() {
         System.out.println("Welcome to ExpiryHero AI | Student Kitchen Lab");
         while (running) {
@@ -42,17 +43,21 @@ public class ConsoleApp {
                 int choice = integer(read("Choose an option"));
                 if (choice >= 1 && choice <= 5) {
                     inventoryAction(choice);
-                } else {
+                }
+                else {
                     otherAction(choice);
                 }
-            } catch (InvalidInputException error) {
+            }
+            catch (InvalidInputException error) {
                 System.out.println("Check your input: " + error.getMessage());
-            } catch (IOException error) {
+            }
+            catch (IOException error) {
                 System.out.println("File error: " + error.getMessage());
             }
         }
     }
 
+    /** Menu numbers correspond to the cases in inventoryAction and otherAction. */
     private void printMenu() {
         System.out.println("\n1 Add lot         2 View by expiry     3 Search        4 Edit lot");
         System.out.println("5 Delete lot      6 Record eaten       7 Record discarded");
@@ -61,13 +66,13 @@ public class ConsoleApp {
         System.out.println("0 Exit");
     }
 
-    /** Only the inventory manager changes the array or writes a stock event. */
+    /** Choices 1 to 5 add, list, search, change or remove an inventory lot. */
     private void inventoryAction(int choice) throws IOException {
         switch (choice) {
             case 1:
                 GroceryItem added = enterItem(null);
                 if (!app.inventory.addItem(added)) {
-                    throw new InvalidInputException("Cannot add this lot. Check the ID and 100-lot limit.");
+                    throw new InvalidInputException("Cannot add this lot. Check ID and capacity.");
                 }
                 System.out.println("Added lot #" + added.getId());
                 break;
@@ -75,7 +80,8 @@ public class ConsoleApp {
                 System.out.println(app.inventory.list(""));
                 break;
             case 3:
-                System.out.println(app.inventory.list(read("Search by grocery name or category")));
+                String search = read("Search by grocery name or category");
+                System.out.println(app.inventory.list(search));
                 break;
             case 4:
                 GroceryItem edited = enterItem(selectItem());
@@ -90,49 +96,87 @@ public class ConsoleApp {
         }
     }
 
+    /** Other choices record movements, run an assistant or open a learning activity. */
     private void otherAction(int choice) throws IOException {
         switch (choice) {
-            case 0: running = false; break;
-            case 6: record(false); break;
-            case 7: record(true); break;
+            case 0:
+                running = false;
+                break;
+            case 6:
+                record(false);
+                break;
+            case 7:
+                record(true);
+                break;
             case 8:
                 System.out.println(app.waste.exportReport());
                 System.out.println("Saved report.txt");
                 break;
-            case 9: System.out.println(app.meals.recipe()); break;
-            case 10: System.out.println(app.meals.wasteAdvice()); break;
-            case 11: practise(); break;
-            case 12: System.out.println(app.score()); break;
+            case 9:
+                System.out.println(app.recipe.run());
+                break;
+            case 10:
+                System.out.println(app.wasteAdvice.run());
+                break;
+            case 11:
+                practise();
+                break;
+            case 12:
+                System.out.println(app.learning.score());
+                break;
             case 13:
                 ExpiryHeroGUI.open(app);
                 running = false;
                 break;
-            case 14: System.out.println(about()); break;
-            default: throw new InvalidInputException("Choose a number from 0 to 14.");
+            case 14:
+                System.out.println(about());
+                break;
+            default:
+                throw new InvalidInputException("Choose a number from 0 to 14.");
         }
     }
 
-    /** Display the original values while editing. Enter keeps the value shown in brackets. */
+    /** Add starts with empty fields. Edit offers the selected lot's existing values. */
     private GroceryItem enterItem(GroceryItem old) {
-        boolean editing = old != null;
-        int id = editing ? old.getId() : app.inventory.nextId();
-        String type = field("Food type (Fresh, Packaged or Frozen)", editing ? old.getType() : "");
-        String name = field("Grocery name", editing ? old.getName() : "");
-        String category = field("Category", editing ? old.getCategory() : "");
-        String units = field("Quantity in whole units", editing ? String.valueOf(old.getQuantity()) : "");
-        String date = field("Printed date (YYYY-MM-DD)", editing ? old.getExpiryDate() : "");
-        String price = field("RM per unit", editing ? old.priceText() : "");
-        return InventoryManager.makeItem(type, id, name, category, integer(units), date, decimal(price));
+        String[] prompts = {"Food type (Fresh, Packaged or Frozen)", "Grocery name", "Category",
+                "Quantity in whole units", "Printed date (YYYY-MM-DD)", "RM per unit"};
+        int fieldCount = prompts.length;
+        String[] values = {"", "", "", "", "", ""};
+        int id;
+        if (old == null) {
+            id = app.inventory.nextId();
+        }
+        else {
+            id = old.getId();
+            values[0] = old.getType();
+            values[1] = old.getName();
+            values[2] = old.getCategory();
+            values[3] = Integer.toString(old.getQuantity());
+            values[4] = old.getExpiryDate();
+            values[5] = old.priceText();
+        }
+        for (int i = 0; i < fieldCount; i++) {
+            values[i] = field(prompts[i], values[i]);
+        }
+        int quantity = integer(values[3]);
+        double price = decimal(values[5]);
+        return InventoryManager.makeItem(values[0], id, values[1], values[2], quantity,
+                values[4], price);
     }
 
+    /** Pressing Enter while editing keeps the value printed in brackets. */
     private String field(String label, String current) {
         if (current.isEmpty()) {
             return read(label);
         }
         String value = read(label + " [" + current + "]");
-        return value.isEmpty() ? current : value;
+        if (value.isEmpty()) {
+            return current;
+        }
+        return value;
     }
 
+    /** Look up the permanent lot ID before showing or changing a stored lot. */
     private GroceryItem selectItem() {
         int id = integer(read("Lot ID"));
         GroceryItem item = app.inventory.findItem(id);
@@ -142,29 +186,41 @@ public class ConsoleApp {
         return item;
     }
 
+    /** A confirmed correction removes the lot. Food discarded belongs in choice 7. */
     private void deleteLot() throws IOException {
         GroceryItem item = selectItem();
         String confirm = read("Delete " + item.getName() + " as a correction? (y/n)");
         if (confirm.equalsIgnoreCase("y")) {
             app.inventory.deleteItem(item.getId());
             System.out.println("Deleted lot #" + item.getId());
-        } else if (confirm.equalsIgnoreCase("n")) {
+        }
+        else if (confirm.equalsIgnoreCase("n")) {
             System.out.println("Delete cancelled.");
-        } else {
+        }
+        else {
             throw new InvalidInputException("Type y or n.");
         }
     }
 
+    /** Choices 6 and 7 share the same quantity prompt and stock check. */
     private void record(boolean discarded) throws IOException {
         GroceryItem item = selectItem();
-        int quantity = integer(read("Units to record (available " + item.getQuantity() + ")"));
+        String prompt = "Units to record (available " + item.getQuantity() + ")";
+        int quantity = integer(read(prompt));
         app.waste.record(item.getId(), quantity, discarded);
-        System.out.println("Recorded " + quantity + (discarded ? " discarded." : " eaten."));
+        if (discarded) {
+            System.out.println("Recorded " + quantity + " discarded.");
+        }
+        else {
+            System.out.println("Recorded " + quantity + " eaten.");
+        }
     }
 
+    /** Ask the learning module for one question, then submit one numbered answer. */
     private void practise() throws IOException {
-        System.out.println(app.newQuestion());
-        System.out.println(app.answer(integer(read("Your choice"))));
+        System.out.println(app.learning.newQuestion());
+        int choice = integer(read("Your choice"));
+        System.out.println(app.learning.answer(choice));
     }
 
     private String read(String prompt) {
@@ -172,24 +228,27 @@ public class ConsoleApp {
         return input.nextLine().trim();
     }
 
-    /** Both interfaces turn invalid numeric text into the same course exception. */
+    /** Both interfaces use the same whole-number input error. */
     public static int integer(String text) {
         try {
             return Integer.parseInt(text.trim());
-        } catch (NumberFormatException error) {
+        }
+        catch (NumberFormatException error) {
             throw new InvalidInputException("Enter a whole number.");
         }
     }
 
+    /** Parse an RM price. The grocery constructor checks the allowed amount. */
     public static double decimal(String text) {
         try {
             return Double.parseDouble(text.trim());
-        } catch (NumberFormatException error) {
+        }
+        catch (NumberFormatException error) {
             throw new InvalidInputException("Enter a price such as 3.50.");
         }
     }
 
-    /** The team studies food decisions; its waste record provides a practical SDG 12 example. */
+    /** Both interfaces show the same competition track and reason for tracking food waste. */
     public static String about() {
         return "ExpiryHero AI | Student Learning & Education\n"
                 + "Practise choosing an eligible lot with the earliest printed date.\n"

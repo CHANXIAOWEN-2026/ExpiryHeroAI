@@ -32,6 +32,7 @@ replay_pid*
 /release/
 config.txt
 groceries.txt
+waste_log.txt
 ai_log.txt
 progress.txt
 report.txt

@@ -1,9 +1,10 @@
 package expiryhero;
 
 /** Module owner: Erica. Fresh food gets a short, two-day use-first reminder. */
-public class FreshFood extends FoodItem {
+public class FreshFood extends GroceryItem {
     /** Pass this lot's six input values to the shared food constructor. */
-    public FreshFood(int id, String name, String category, int quantity, String expiryDate, double price) {
+    public FreshFood(int id, String name, String category, int quantity,
+            String expiryDate, double price) {
         super(id, name, category, quantity, expiryDate, price);
     }
 

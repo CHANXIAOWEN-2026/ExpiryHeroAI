@@ -6,101 +6,142 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
-/**
- * Module owner: ls (waste tracking).
- * A used or discarded unit is valued at the price it had on the day of the action.
- */
+/** Module owner: ls. Record meals and waste, then measure the last seven days. */
 public class WasteTracker {
+    private static final String LOG_FILE = "waste_log.txt";
     private final InventoryManager inventory;
     private long usedUnits;
     private long wastedUnits;
     private double usedRM;
     private double wastedRM;
 
-    /** Keep the already loaded inventory so one movement changes the same kitchen. */
     public WasteTracker(InventoryManager inventory) {
         this.inventory = inventory;
     }
 
-    /** Use the same stock check and event for both the console and the GUI. */
+    /** One movement produces a line in the log and a new quantity in the inventory. */
     public void record(int itemId, int quantity, boolean discarded) throws IOException {
-        inventory.record(itemId, quantity, discarded);
+        GroceryItem item = inventory.findItem(itemId);
+        if (item == null) {
+            throw new InvalidInputException("Choose an existing lot ID.");
+        }
+        String date = DateHelper.today();
+        item.checkMovement(quantity, discarded, date);
+        String action = "USED";
+        if (discarded) {
+            action = "WASTED";
+        }
+        String row = date + "|" + itemId + "|" + item.getName() + "|" + action
+                + "|" + quantity + "|" + item.getPrice();
+        saveMovement(itemId, quantity, discarded, row);
     }
 
-    /** Start from zero each time, so viewing the report twice cannot count a meal twice. */
+    /** Remember the old end so a failed inventory save can undo this one appended line. */
+    private void saveMovement(int itemId, int quantity, boolean discarded, String row)
+            throws IOException {
+        try (RandomAccessFile log = new RandomAccessFile(LOG_FILE, "rw")) {
+            long oldEnd = log.length();
+            try {
+                if (oldEnd > 0) {
+                    log.seek(oldEnd - 1);
+                    // A manually entered last row may still need its line break.
+                    if (log.readByte() != '\n') {
+                        log.writeByte('\n');
+                    }
+                }
+                log.write((row + "\n").getBytes(StandardCharsets.UTF_8));
+                inventory.record(itemId, quantity, discarded);
+            }
+            catch (IOException | InvalidInputException writeError) {
+                log.setLength(oldEnd);
+                throw writeError;
+            }
+        }
+    }
+
+    /** Recalculate totals from the movement log each time the student asks for a report. */
     private void readWeek() throws IOException {
         usedUnits = 0;
         wastedUnits = 0;
         usedRM = 0.0;
         wastedRM = 0.0;
-        File journal = new File(InventoryManager.FILE_NAME);
-        if (!journal.exists()) {
+        File file = new File(LOG_FILE);
+        if (!file.exists()) {
             return;
         }
-        try (BufferedReader reader = new BufferedReader(new FileReader(journal, StandardCharsets.UTF_8))) {
+        try (BufferedReader reader = new BufferedReader(
+                new FileReader(file, StandardCharsets.UTF_8))) {
             String row = reader.readLine();
             while (row != null) {
-                if (row.startsWith("U|") || row.startsWith("W|")) {
-                    countEvent(row);
-                }
+                countEvent(row);
                 row = reader.readLine();
             }
         }
     }
 
-    /** U and W rows contain date, lot ID, name, quantity and historical unit price. */
+    /** A saved row is date, ID, name, USED or WASTED, quantity and original unit price. */
     private void countEvent(String row) throws IOException {
         String[] fields = row.split("\\|", -1);
         int fieldCount = fields.length;
         if (fieldCount != 6) {
-            throw new IOException("Invalid movement row in " + InventoryManager.FILE_NAME);
+            throw new IOException("A waste_log.txt row must have six fields.");
         }
         try {
-            // Transaction dates in the past give negative daysLeft values. Negate to get age.
-            int age = -DateHelper.daysLeft(fields[1]);
-            if (age < 0 || age > 6) {
+            int days = DateHelper.daysLeft(fields[0]);
+            if (days < -6 || days > 0) {
                 return;
             }
             int quantity = Integer.parseInt(fields[4]);
             double price = Double.parseDouble(fields[5]);
             if (quantity < 1 || !Double.isFinite(price) || price < 0) {
-                throw new InvalidInputException("Invalid quantity or price in a movement.");
+                throw new IOException("Check the quantity and price in waste_log.txt.");
             }
-            if (fields[0].equals("W")) {
-                wastedUnits += quantity;
-                wastedRM += quantity * price;
-            } else {
-                usedUnits += quantity;
-                usedRM += quantity * price;
-            }
-        } catch (RuntimeException invalidRow) {
-            throw new IOException("Check the saved date, quantity and price in " + InventoryManager.FILE_NAME);
+            addToTotals(fields[3], quantity, price);
+        }
+        catch (NumberFormatException invalidNumber) {
+            throw new IOException("Check the quantity and price in waste_log.txt.");
+        }
+        catch (InvalidInputException invalidDate) {
+            throw new IOException("Check the date in waste_log.txt.");
         }
     }
 
-    /** Both percentages use logged actions; untouched stock is outside the denominator. */
+    /** Use the unit price recorded on the day of the movement. */
+    private void addToTotals(String action, int quantity, double price) throws IOException {
+        if (action.equals("USED")) {
+            usedUnits += quantity;
+            usedRM += quantity * price;
+        }
+        else if (action.equals("WASTED")) {
+            wastedUnits += quantity;
+            wastedRM += quantity * price;
+        }
+        else {
+            throw new IOException("A waste_log.txt action must be USED or WASTED.");
+        }
+    }
+
+    /** The report shows costs and two rates. Untouched stock is outside the totals. */
     public String weeklyReport() throws IOException {
         readWeek();
         long totalUnits = usedUnits + wastedUnits;
         double totalRM = usedRM + wastedRM;
-        String unitRate = percent(wastedUnits, totalUnits);
-        String costRate = percent(wastedRM, totalRM);
         return "Weekly kitchen report | 7 days ending " + DateHelper.today()
                 + "\nUsed: " + usedUnits + " units | RM " + money(usedRM)
                 + "\nDiscarded: " + wastedUnits + " units | RM " + money(wastedRM)
-                + "\nWaste rate by units: " + unitRate
-                + "\nWaste rate by purchase value: " + costRate;
+                + "\nWaste rate by units: " + percent(wastedUnits, totalUnits)
+                + "\nWaste rate by purchase value: " + percent(wastedRM, totalRM);
     }
 
-    /** Display money consistently on systems using different decimal separators. */
     private String money(double value) {
         return String.format(Locale.ROOT, "%.2f", value);
     }
 
-    /** With no movements yet, there is no denominator for a meaningful rate. */
+    /** A percentage needs a nonzero total. */
     private String percent(double part, double total) {
         if (total == 0) {
             return "N/A (no recorded total)";
@@ -108,7 +149,7 @@ public class WasteTracker {
         return String.format(Locale.ROOT, "%.2f%%", part * 100.0 / total);
     }
 
-    /** The AI feature reads the same totals just calculated by weeklyReport(). */
+    /** The advice feature uses the totals from its call to weeklyReport(). */
     public double weeklyUsed() {
         return usedRM;
     }
@@ -117,10 +158,11 @@ public class WasteTracker {
         return wastedRM;
     }
 
-    /** Write one readable report. A later export replaces the previous report. */
+    /** Overwrite the last export with the same report text displayed in the menu. */
     public String exportReport() throws IOException {
         String report = weeklyReport();
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter("report.txt", StandardCharsets.UTF_8))) {
+        try (BufferedWriter writer = new BufferedWriter(
+                new FileWriter("report.txt", StandardCharsets.UTF_8))) {
             writer.write(report);
             writer.newLine();
         }

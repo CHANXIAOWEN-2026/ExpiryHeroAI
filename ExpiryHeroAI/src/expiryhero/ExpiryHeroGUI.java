@@ -1,21 +1,28 @@
 package expiryhero;
 
-import java.awt.*;
-import java.awt.event.*;
+import java.awt.BorderLayout;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
 import java.io.IOException;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
-/** xw: the two kitchen screens share the same objects as the Scanner menu. */
+/** xw: the dashboard and the inventory table use the kitchen passed in by the text menu. */
 public class ExpiryHeroGUI implements ActionListener {
     private final ExpiryHeroAI app;
     private final JFrame frame = new JFrame("ExpiryHero AI");
+    private final JTabbedPane tabs = new JTabbedPane();
     private final DefaultTableModel rows = new DefaultTableModel();
     private final JTable table = new JTable(rows);
     private final JTextField search = new JTextField(16);
-    private final JTextArea output = new JTextArea("Open Inventory to add a grocery lot, or choose a dashboard tool.");
-    private final JLabel totals = new JLabel(), status = new JLabel(" ");
+    private final JTextArea output = new JTextArea();
+    private final JLabel totals = new JLabel();
+    private final JLabel status = new JLabel(" ");
 
+    /** Console choice 13 hands over its existing kitchen object. */
     public static void open(ExpiryHeroAI app) {
         new ExpiryHeroGUI(app);
     }
@@ -23,7 +30,6 @@ public class ExpiryHeroGUI implements ActionListener {
     private ExpiryHeroGUI(ExpiryHeroAI app) {
         this.app = app;
         frame.add(new JLabel("Welcome to ExpiryHero AI!"), BorderLayout.NORTH);
-        JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Dashboard", dashboard());
         tabs.addTab("Inventory", inventoryPanel());
         frame.add(tabs, BorderLayout.CENTER);
@@ -36,20 +42,24 @@ public class ExpiryHeroGUI implements ActionListener {
         frame.setVisible(true);
     }
 
+    /** The dashboard shows stock totals and displays the result of the last tool used. */
     private JPanel dashboard() {
         JPanel panel = new JPanel(new BorderLayout(8, 12));
         panel.add(totals, BorderLayout.NORTH);
         JPanel actions = new JPanel(new GridLayout(0, 3, 6, 6));
-        addButtons(actions, new String[]{"Weekly report", "Export report", "About / SDGs", "Meal idea (AI)",
-                "Waste advice (AI)", "Learning progress", "Kitchen challenge"});
+        String[] names = {"Weekly report", "Export report", "About / SDGs", "Meal idea (AI)",
+                "Waste advice (AI)", "Learning progress", "Kitchen challenge"};
+        addButtons(actions, names);
         panel.add(actions, BorderLayout.SOUTH);
         output.setEditable(false);
         output.setLineWrap(true);
         output.setWrapStyleWord(true);
+        output.setText("Open Inventory to add a grocery lot, or choose a dashboard tool.");
         panel.add(new JScrollPane(output), BorderLayout.CENTER);
         return panel;
     }
 
+    /** The table is read-only. Stock changes go through the validated forms below it. */
     private JPanel inventoryPanel() {
         JPanel panel = new JPanel(new BorderLayout(6, 6));
         JPanel filter = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -59,142 +69,287 @@ public class ExpiryHeroGUI implements ActionListener {
         search.addActionListener(this);
         addButtons(filter, new String[]{"Search", "Show all", "Storage tip"});
         panel.add(filter, BorderLayout.NORTH);
-        String[] columns = {"ID", "Grocery", "Type", "Category", "Quantity", "Printed date", "RM / unit", "Status"};
+
+        String[] columns = {"ID", "Grocery", "Type", "Category", "Quantity", "Printed date",
+                "RM / unit", "Status"};
         int columnCount = columns.length;
-        for (int i = 0; i < columnCount; i++) rows.addColumn(columns[i]);
+        for (int i = 0; i < columnCount; i++) {
+            rows.addColumn(columns[i]);
+        }
         table.setDefaultEditor(Object.class, null);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         panel.add(new JScrollPane(table), BorderLayout.CENTER);
+
         JPanel actions = new JPanel(new GridLayout(1, 0, 6, 0));
-        addButtons(actions, new String[]{"Add lot", "Edit lot", "Delete lot", "Record use", "Record waste"});
+        String[] buttons = {"Add lot", "Edit lot", "Delete lot", "Record use", "Record waste"};
+        addButtons(actions, buttons);
         panel.add(actions, BorderLayout.SOUTH);
         return panel;
     }
 
-    /** Every button registers this same listener. Its label is the action command. */
+    /** All buttons call one listener. Swing supplies the button label as its action command. */
     private void addButtons(JPanel panel, String[] names) {
-        int count = names.length;
-        for (int i = 0; i < count; i++) {
+        int buttonCount = names.length;
+        for (int i = 0; i < buttonCount; i++) {
             JButton button = new JButton(names[i]);
             button.addActionListener(this);
-            if (names[i].endsWith("(AI)")) button.setToolTipText("ILMU connection timeout 5 s; response timeout 15 s.");
+            if (names[i].endsWith("(AI)")) {
+                button.setToolTipText("ILMU connection timeout 5 s; response timeout 15 s.");
+            }
             panel.add(button);
         }
     }
 
-    /** Rebuild the table in date order; use the manager's own search rules. */
+    /** Count the full stock for the dashboard, then show matching lots in date order. */
     private void refresh() {
         rows.setRowCount(0);
         GroceryItem[] stock = app.inventory.sortedItems();
-        int count = stock.length, soon = 0, past = 0;
-        for (int i = 0; i < count; i++) {
+        int lotCount = stock.length;
+        int soon = 0;
+        int past = 0;
+        for (int i = 0; i < lotCount; i++) {
             GroceryItem item = stock[i];
             String state = item.getExpiryStatus();
-            if (state.equals("Expiring Soon")) soon++;
-            if (state.equals("Past Date")) past++;
+            if (state.equals("Expiring Soon")) {
+                soon++;
+            }
+            else if (state.equals("Past Date")) {
+                past++;
+            }
             if (app.inventory.matches(item, search.getText())) {
-                Object[] row = {item.getId(), item.getName(), item.getType(), item.getCategory(),
-                        item.getQuantity(), item.getExpiryDate(), item.priceText(), state};
-                int cellCount = row.length;
-                if (cellCount != rows.getColumnCount()) throw new IllegalStateException("Inventory column count mismatch.");
-                rows.addRow(row);
+                addRow(item, state);
             }
         }
-        totals.setText("Kitchen stock    " + count + " lots     |     " + soon + " expiring soon     |     " + past + " past date");
-        status.setText(rows.getRowCount() + " of " + count + " lots shown in Inventory");
+        totals.setText("Kitchen stock    " + lotCount + " lots     |     " + soon
+                + " expiring soon     |     " + past + " past date");
+        status.setText(rows.getRowCount() + " of " + lotCount + " lots shown in Inventory");
     }
 
+    /** Write one grocery into the eight displayed columns. */
+    private void addRow(GroceryItem item, String state) {
+        Object[] row = {item.getId(), item.getName(), item.getType(), item.getCategory(),
+                item.getQuantity(), item.getExpiryDate(), item.priceText(), state};
+        int cellCount = row.length;
+        if (cellCount != rows.getColumnCount()) {
+            throw new IllegalStateException("Inventory column count mismatch.");
+        }
+        rows.addRow(row);
+    }
+
+    /** The ID stays the same when searching or sorting changes a lot's row number. */
     private GroceryItem selected() {
         int row = table.getSelectedRow();
-        if (row < 0) throw new InvalidInputException("Select a lot in the inventory table first.");
-        return app.inventory.findItem(ConsoleApp.integer(rows.getValueAt(row, 0).toString()));
+        if (row < 0) {
+            throw new InvalidInputException("Select a lot in the inventory table first.");
+        }
+        String idText = rows.getValueAt(row, 0).toString();
+        return app.inventory.findItem(ConsoleApp.integer(idText));
     }
 
-    /** Preserve the student's entries when a field is invalid. */
+    /** Prefill the six fields from the selected lot, or use defaults when adding. */
     private void editForm(String action, GroceryItem item) throws IOException {
         boolean adding = item == null;
-        String[] labels = {"Grocery name", "Category", "Type (Fresh / Packaged / Frozen)",
-                "Quantity (units)", "Printed date (YYYY-MM-DD)", "Price per unit (RM)"};
-        String[] values = {"", "", "Fresh", "1", DateHelper.today(), "0.00"};
         int id;
-        if (adding) id = app.inventory.nextId();
+        String[] values = {"", "", "Fresh", "1", DateHelper.today(), "0.00"};
+        if (adding) {
+            id = app.inventory.nextId();
+        }
         else {
             id = item.getId();
-            values = new String[]{item.getName(), item.getCategory(), item.getType(),
-                    Integer.toString(item.getQuantity()), item.getExpiryDate(), item.priceText()};
+            values[0] = item.getName();
+            values[1] = item.getCategory();
+            values[2] = item.getType();
+            values[3] = Integer.toString(item.getQuantity());
+            values[4] = item.getExpiryDate();
+            values[5] = item.priceText();
         }
-        int count = labels.length;
-        JTextField[] fields = new JTextField[count];
+        int fieldCount = values.length;
+        JTextField[] fields = new JTextField[fieldCount];
+        JPanel form = formPanel(values, fields);
+        String title = action + " #" + id;
+        confirmForm(form, title, id, adding, fields);
+    }
+
+    /** Pair each visible field label with its editable value. */
+    private JPanel formPanel(String[] values, JTextField[] fields) {
+        String[] labels = {"Grocery name", "Category", "Type (Fresh / Packaged / Frozen)",
+                "Quantity (units)", "Printed date (YYYY-MM-DD)", "Price per unit (RM)"};
+        int fieldCount = labels.length;
         JPanel form = new JPanel(new GridLayout(0, 2, 8, 6));
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < fieldCount; i++) {
             fields[i] = new JTextField(values[i], 18);
-            form.add(new JLabel(labels[i]));
+            JLabel label = new JLabel(labels[i]);
+            label.setLabelFor(fields[i]);
+            form.add(label);
             form.add(fields[i]);
         }
-        while (JOptionPane.showConfirmDialog(frame, form, action + " #" + id, JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+        return form;
+    }
+
+    /** An invalid number or date reopens the same fields so the user can correct them. */
+    private void confirmForm(JPanel form, String title, int id, boolean adding,
+            JTextField[] fields) throws IOException {
+        while (true) {
+            int response = JOptionPane.showConfirmDialog(frame, form, title,
+                    JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+            if (response != JOptionPane.OK_OPTION) {
+                return;
+            }
             try {
                 saveLot(id, adding, fields);
                 return;
-            } catch (InvalidInputException ex) { JOptionPane.showMessageDialog(frame, ex.getMessage()); }
+            }
+            catch (InvalidInputException error) {
+                showProblem(error.getMessage());
+            }
         }
     }
 
+    /** Reuse the same parsing and inventory checks as the console. */
     private void saveLot(int id, boolean adding, JTextField[] fields) throws IOException {
-        GroceryItem change = InventoryManager.makeItem(fields[2].getText().trim(), id,
-                fields[0].getText(), fields[1].getText(), ConsoleApp.integer(fields[3].getText()),
-                fields[4].getText().trim(), ConsoleApp.decimal(fields[5].getText()));
+        String name = fields[0].getText();
+        String category = fields[1].getText();
+        String type = fields[2].getText().trim();
+        int quantity = ConsoleApp.integer(fields[3].getText());
+        String date = fields[4].getText().trim();
+        double price = ConsoleApp.decimal(fields[5].getText());
+        GroceryItem change = InventoryManager.makeItem(type, id, name, category,
+                quantity, date, price);
         if (adding) {
-            if (!app.inventory.addItem(change)) throw new InvalidInputException("Cannot add this lot. Check capacity and ID.");
-        } else app.inventory.editItem(change);
+            if (!app.inventory.addItem(change)) {
+                throw new InvalidInputException("Cannot add this lot. Check capacity and ID.");
+            }
+        }
+        else {
+            app.inventory.editItem(change);
+        }
         search.setText("");
         refresh();
         status.setText("Saved lot #" + id);
     }
 
+    /** Delete corrects an inventory entry. Record use and Record waste log food movements. */
     private void changeStock(String action) throws IOException {
         GroceryItem item = selected();
         if (action.equals("Delete lot")) {
-            int answer = JOptionPane.showConfirmDialog(frame, "Remove " + item.getName() + " without recording use or waste?",
-                    "Delete lot #" + item.getId(), JOptionPane.YES_NO_OPTION);
-            if (answer != JOptionPane.YES_OPTION) return;
+            String confirm = "Remove " + item.getName() + " without recording use or waste?";
+            int response = JOptionPane.showConfirmDialog(frame, confirm, "Delete lot #"
+                    + item.getId(), JOptionPane.YES_NO_OPTION);
+            if (response != JOptionPane.YES_OPTION) {
+                return;
+            }
             app.inventory.deleteItem(item.getId());
-        } else {
-            String quantity = JOptionPane.showInputDialog(frame, item.getName() + " has " + item.getQuantity()
-                    + " units. How many?", action, JOptionPane.QUESTION_MESSAGE);
-            if (quantity == null) return;
-            app.waste.record(item.getId(), ConsoleApp.integer(quantity), action.equals("Record waste"));
+        }
+        else {
+            String prompt = item.getName() + " has " + item.getQuantity() + " units. How many?";
+            String input = JOptionPane.showInputDialog(frame, prompt, action,
+                    JOptionPane.QUESTION_MESSAGE);
+            if (input == null) {
+                return;
+            }
+            int quantity = ConsoleApp.integer(input);
+            boolean wasted = action.equals("Record waste");
+            app.waste.record(item.getId(), quantity, wasted);
         }
         refresh();
         status.setText(action + " saved for lot #" + item.getId());
     }
 
+    /** The inventory tab routes editing, searching and stock movement buttons. */
+    private void inventoryAction(String action) throws IOException {
+        switch (action) {
+            case "Search":
+                refresh();
+                break;
+            case "Show all":
+                search.setText("");
+                refresh();
+                break;
+            case "Add lot":
+                editForm(action, null);
+                break;
+            case "Edit lot":
+                editForm(action, selected());
+                break;
+            case "Storage tip":
+                String tip = selected().getStorageTip();
+                JOptionPane.showMessageDialog(frame, tip, action, JOptionPane.INFORMATION_MESSAGE);
+                break;
+            case "Delete lot":
+            case "Record use":
+            case "Record waste":
+                changeStock(action);
+                break;
+            default:
+                throw new InvalidInputException("Unknown inventory action.");
+        }
+    }
+
+    /** Dashboard buttons display a report, AI response, challenge, score or project summary. */
+    private void dashboardAction(String action) throws IOException {
+        switch (action) {
+            case "Weekly report":
+                output.setText(app.waste.weeklyReport());
+                break;
+            case "Export report":
+                String report = app.waste.exportReport();
+                output.setText("Saved report.txt in the working folder.\n\n" + report);
+                break;
+            case "Meal idea (AI)":
+                output.setText(app.recipe.run());
+                break;
+            case "Waste advice (AI)":
+                output.setText(app.wasteAdvice.run());
+                break;
+            case "Kitchen challenge":
+                practise();
+                break;
+            case "Learning progress":
+                output.setText(app.learning.score());
+                break;
+            case "About / SDGs":
+                output.setText(ConsoleApp.about());
+                break;
+            default:
+                throw new InvalidInputException("Unknown dashboard action.");
+        }
+        output.setCaretPosition(0);
+    }
+
+    /** Cancel leaves this question unscored. Only a submitted answer changes progress. */
+    private void practise() throws IOException {
+        String question = app.learning.newQuestion();
+        output.setText(question);
+        String choice = JOptionPane.showInputDialog(frame, question, "Kitchen challenge",
+                JOptionPane.QUESTION_MESSAGE);
+        if (choice != null) {
+            int number = ConsoleApp.integer(choice);
+            output.setText(question + "\n\n" + app.learning.answer(number));
+        }
+    }
+
+    private void showProblem(String message) {
+        JOptionPane.showMessageDialog(frame, message, "Check this action",
+                JOptionPane.WARNING_MESSAGE);
+    }
+
+    /** Swing sends every button click and the search field's Enter key to this listener. */
+    @Override
     public void actionPerformed(ActionEvent event) {
         String action = event.getActionCommand();
         try {
-            switch (action) {
-                case "Search": refresh(); break;
-                case "Show all": search.setText(""); refresh(); break;
-                case "Add lot": editForm(action, null); break;
-                case "Edit lot": editForm(action, selected()); break;
-                case "Storage tip": JOptionPane.showMessageDialog(frame, selected().getStorageTip(), action, JOptionPane.INFORMATION_MESSAGE); break;
-                case "Delete lot": case "Record use": case "Record waste": changeStock(action); break;
-                case "Weekly report": output.setText(app.waste.weeklyReport()); break;
-                case "Export report": output.setText("Saved report.txt in the working folder.\n\n" + app.waste.exportReport()); break;
-                case "Meal idea (AI)": output.setText(app.meals.recipe()); break;
-                case "Waste advice (AI)": output.setText(app.meals.wasteAdvice()); break;
-                case "Kitchen challenge":
-                    String question = app.newQuestion();
-                    output.setText(question);
-                    String choice = JOptionPane.showInputDialog(frame, question, action, JOptionPane.QUESTION_MESSAGE);
-                    if (choice != null) output.setText(question + "\n\n" + app.answer(ConsoleApp.integer(choice)));
-                    break;
-                case "Learning progress": output.setText(app.score()); break;
-                case "About / SDGs": output.setText(ConsoleApp.about()); break;
+            if (tabs.getSelectedIndex() == 0) {
+                dashboardAction(action);
             }
-            output.setCaretPosition(0);
-        } catch (IOException | InvalidInputException ex) {
-            JOptionPane.showMessageDialog(frame, ex.getMessage(), "Check this action", JOptionPane.WARNING_MESSAGE);
+            else {
+                inventoryAction(action);
+            }
+        }
+        catch (IOException error) {
+            showProblem("File error: " + error.getMessage());
+        }
+        catch (InvalidInputException error) {
+            showProblem(error.getMessage());
         }
     }
 }

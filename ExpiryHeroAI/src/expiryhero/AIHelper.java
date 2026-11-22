@@ -1,100 +1,160 @@
 package expiryhero;
-import java.io.*;
-import java.net.*;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
-/** Module owner: Yj. All ILMU calls go through this class. */
+
+/** Module owner: Yj. Sends prompts to ILMU and reads the answer in the content field. */
 public class AIHelper {
-    private static final String URL_TEXT = "https://api.ilmu.ai/v1/chat/completions";
+    private static final String ENDPOINT = "https://api.ilmu.ai/v1/chat/completions";
+    private static final String NO_KEY = "AI is offline (no API key in config.txt). "
+            + "Showing a local suggestion instead.";
     private String apiKey;
     private String model;
-    /** Read local settings, request an answer and turn failures into a recoverable exception. */
+
+    /** Make one chat request. A failed request lets the feature use local rules. */
     public String ask(String prompt) throws AIServiceException {
-        readSettings();
+        readConfig();
+        if (prompt.isEmpty()) {
+            throw new AIServiceException("No ingredients to send to ILMU.");
+        }
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(URL_TEXT).openConnection();
+            URL url = new URL(ENDPOINT);
+            connection = (HttpURLConnection) url.openConnection();
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(15000);
-            connection.setInstanceFollowRedirects(false);
             connection.setRequestMethod("POST");
             connection.setRequestProperty("Authorization", "Bearer " + apiKey);
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             connection.setDoOutput(true);
-            String body = "{\"model\":" + quote(model) + ",\"messages\":[{\"role\":\"user\","
-                    + "\"content\":" + quote(prompt) + "}],\"max_tokens\":700}";
-            try (OutputStream out = connection.getOutputStream()) { out.write(body.getBytes(StandardCharsets.UTF_8)); }
+            send(connection, prompt);
             int status = connection.getResponseCode();
-            if (status != 200) throw new AIServiceException("ILMU returned HTTP " + status + ".");
-            String reply = answer(readBody(connection));
-            if (reply.isEmpty() || reply.contains(apiKey)) throw new AIServiceException("ILMU returned an unusable answer.");
-            return reply;
-        } catch (SocketTimeoutException e) { throw new AIServiceException("ILMU timed out."); }
-        catch (IOException | IllegalArgumentException e) { throw new AIServiceException("Cannot reach ILMU."); }
-        finally { if (connection != null) connection.disconnect(); }
+            if (status != 200) {
+                throw new AIServiceException("ILMU returned HTTP " + status + ".");
+            }
+            return readContent(readBody(connection));
+        }
+        catch (SocketTimeoutException error) {
+            throw new AIServiceException("ILMU timed out.");
+        }
+        catch (IOException error) {
+            throw new AIServiceException("Cannot reach ILMU.");
+        }
+        finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
     }
 
-    /** config.txt contains API_KEY and an optional MODEL, one setting per line. */
-    private void readSettings() throws AIServiceException {
+    /** Read one NAME=value setting per line from the program's working directory. */
+    private void readConfig() throws AIServiceException {
+        File config = new File("config.txt");
+        if (!config.isFile()) {
+            throw new AIServiceException(NO_KEY);
+        }
         apiKey = "";
         model = "ilmu-mini-v3.3";
-        try (BufferedReader in = new BufferedReader(new FileReader("config.txt", StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = in.readLine()) != null) {
+        try (BufferedReader in = new BufferedReader(
+                new FileReader(config, StandardCharsets.UTF_8))) {
+            String line = in.readLine();
+            while (line != null) {
                 int split = line.indexOf('=');
-                if (split < 1) continue;
-                String name = line.substring(0, split).trim();
-                String value = line.substring(split + 1).trim();
-                if (name.equalsIgnoreCase("API_KEY") || name.equalsIgnoreCase("ILMU_API_KEY")) apiKey = value;
-                if (name.equalsIgnoreCase("MODEL") && !value.isEmpty()) model = value;
+                if (split > 0) {
+                    String name = line.substring(0, split).trim();
+                    String value = line.substring(split + 1).trim();
+                    if (name.equalsIgnoreCase("API_KEY")) {
+                        apiKey = value;
+                    }
+                    if (name.equalsIgnoreCase("MODEL") && !value.isEmpty()) {
+                        model = value;
+                    }
+                }
+                line = in.readLine();
             }
-        } catch (IOException e) { throw new AIServiceException("Cannot read config.txt."); }
-        if (apiKey.isEmpty()) throw new AIServiceException("API_KEY is empty in config.txt.");
-    }
-    /** Escape a prompt before putting it inside a JSON string. */
-    private String quote(String value) {
-        String text = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
-                .replace("\r", "\\r").replace("\t", "\\t").replace("\b", "\\b").replace("\f", "\\f");
-        return "\"" + text + "\"";
+        }
+        catch (IOException error) {
+            throw new AIServiceException("Cannot read config.txt.");
+        }
+        if (apiKey.isEmpty()) {
+            throw new AIServiceException(NO_KEY);
+        }
     }
 
-    private String readBody(HttpURLConnection connection) throws IOException, AIServiceException {
+    /** Build the supported ILMU chat JSON using string concatenation. */
+    private void send(HttpURLConnection connection, String prompt) throws IOException {
+        String body = "{\"model\":" + quote(model) + ",\"messages\":[{\"role\":\"user\","
+                + "\"content\":" + quote(prompt) + "}],\"max_tokens\":700}";
+        try (OutputStream out = connection.getOutputStream()) {
+            out.write(body.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    /** Encode quotes and line breaks inside a JSON string. */
+    private String quote(String value) {
+        String escaped = value.replace("\\", "\\\\").replace("\"", "\\\"");
+        escaped = escaped.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t");
+        return "\"" + escaped + "\"";
+    }
+
+    /** Read the response as UTF-8 text. */
+    private String readBody(HttpURLConnection connection) throws IOException {
         String response = "";
-        try (BufferedReader in = new BufferedReader(new InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = in.readLine()) != null) {
-                response += line + "\n";
-                if (response.length() > 200000) throw new AIServiceException("ILMU returned too much text.");
+        InputStreamReader input = new InputStreamReader(connection.getInputStream(),
+                StandardCharsets.UTF_8);
+        try (BufferedReader in = new BufferedReader(input)) {
+            String line = in.readLine();
+            while (line != null) {
+                response += line;
+                line = in.readLine();
             }
         }
         return response;
     }
-    /** Locate the chat message's content, then scan up to its first unescaped closing quote. */
-    private String answer(String json) throws AIServiceException {
-        int choices = json.indexOf("\"choices\"");
-        int message = json.indexOf("\"message\"", choices);
-        int content = json.indexOf("\"content\"", message);
-        if (choices < 0 || message < 0 || content < 0) throw invalid();
-        String value = json.substring(json.indexOf(':', content + 9) + 1).trim();
-        if (!value.startsWith("\"")) throw invalid();
-        String result = "";
-        for (int i = 1; i < value.length(); i++) {
-            char c = value.charAt(i);
-            if (c == '"') return result.trim();
-            if (c == '\\') {
-                if (++i >= value.length()) throw invalid();
-                c = value.charAt(i);
-                if (c == 'n') c = '\n';
-                else if (c == 'r') c = '\r';
-                else if (c == 't') c = '\t';
-                else if (c == 'u' && i + 4 < value.length()) {
-                    try { c = (char) Integer.parseInt(value.substring(i + 1, i + 5), 16); }
-                    catch (NumberFormatException badHex) { throw invalid(); }
-                    i += 4;
-                } else if (c != '\\' && c != '"' && c != '/') throw invalid();
-            }
-            result += c;
+
+    /** Read the quoted content, skipping an escaped quote when looking for its end. */
+    private String readContent(String json) throws AIServiceException {
+        int field = json.indexOf("\"content\"");
+        int colon = json.indexOf(':', field);
+        if (field < 0 || colon < 0) {
+            throw new AIServiceException("ILMU returned no readable content.");
         }
-        throw invalid();
+        String value = json.substring(colon + 1).trim();
+        if (!value.startsWith("\"")) {
+            throw new AIServiceException("ILMU returned no readable content.");
+        }
+        String answer = "";
+        for (int i = 1; i < value.length(); i++) {
+            char letter = value.charAt(i);
+            if (letter == '"') {
+                if (!answer.trim().isEmpty()) {
+                    return answer.trim();
+                }
+                break;
+            }
+            if (letter == '\\' && i + 1 < value.length()) {
+                i++;
+                letter = value.charAt(i);
+                if (letter == 'n') {
+                    letter = '\n';
+                }
+                else if (letter == 'r') {
+                    letter = '\r';
+                }
+                else if (letter == 't') {
+                    letter = '\t';
+                }
+            }
+            answer += letter;
+        }
+        throw new AIServiceException("ILMU returned no readable content.");
     }
-    private AIServiceException invalid() { return new AIServiceException("ILMU returned no readable answer."); }
 }
