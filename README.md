@@ -1,6 +1,6 @@
 # ExpiryHero AI · WIX1002 course version
 
-The only user role is **student**. Each student manages one kitchen, learns which grocery lot to use first, and sees how much food was eaten or discarded. The inventory challenge supports the registered **Student Learning & Education** track. The weekly report connects students' food decisions with **SDG 12, Responsible Consumption and Production**. [Competition](https://hackathon.ilmu.ai/competitions/3)
+The only user role is **student**. Each student manages one kitchen, learns which grocery lot to use first, and sees how much food was eaten or discarded. The registered track is **Track 7 · Community & Social Impact**. Students can use up groceries before they expire and see the cost of discarded food. The weekly report connects students' food decisions with **SDG 12, Responsible Consumption and Production**. [Competition](https://hackathon.ilmu.ai/competitions/3)
 
 ## Run the client
 

@@ -261,8 +261,8 @@ public class ConsoleApp {
 
     /** Both interfaces show the same competition track and reason for tracking food waste. */
     public static String about() {
-        return "ExpiryHero AI | Student Learning & Education\n"
-                + "Practise choosing an eligible lot with the earliest printed date.\n"
+        return "ExpiryHero AI | Track 7: Community & Social Impact\n"
+                + "Plan meals around groceries that will expire soon.\n"
                 + "SDG 12: Responsible Consumption and Production. "
                 + "Record eaten and discarded food to learn where a smaller purchase "
                 + "could reduce waste.";
