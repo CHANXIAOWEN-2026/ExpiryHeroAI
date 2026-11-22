@@ -116,21 +116,15 @@ public final class InventoryManager {
         return index;
     }
 
-    /** Add a lot at the end of the shelf and report whether it was saved. */
-    public boolean addItem(GroceryItem item) {
+    /** Add a new lot to an available slot and save the shelf. */
+    public boolean addItem(GroceryItem item) throws IOException {
         if (item == null || itemCount == items.length || findItem(item.getId()) != null) {
             return false;
         }
         items[itemCount] = item;
         itemCount++;
-        try {
-            saveAll();
-            return true;
-        } catch (IOException error) {
-            itemCount--;
-            items[itemCount] = null;
-            return false;
-        }
+        saveAll();
+        return true;
     }
 
     /** Replace the lot with the same ID and write the edited shelf. */
@@ -139,53 +133,32 @@ public final class InventoryManager {
             throw new InvalidInputException("Select a lot to edit.");
         }
         int index = requiredIndex(item.getId());
-        GroceryItem previous = items[index];
         items[index] = item;
-        try {
-            saveAll();
-        } catch (IOException error) {
-            items[index] = previous;
-            throw error;
-        }
+        saveAll();
     }
 
     /** Close the gap left by the deleted lot before saving the shelf. */
     public void deleteItem(int id) throws IOException {
         int index = requiredIndex(id);
-        GroceryItem previous = items[index];
         for (int i = index; i < itemCount - 1; i++) {
             items[i] = items[i + 1];
         }
         itemCount--;
         items[itemCount] = null;
-        try {
-            saveAll();
-        } catch (IOException error) {
-            for (int i = itemCount; i > index; i--) {
-                items[i] = items[i - 1];
-            }
-            items[index] = previous;
-            itemCount++;
-            throw error;
-        }
+        saveAll();
     }
 
     /** Deduct a quantity in place, or remove the lot when no units remain. */
     public void record(int id, int units, boolean wasted) throws IOException {
         GroceryItem item = items[requiredIndex(id)];
         item.checkMovement(units, wasted, DateHelper.today());
-        int previous = item.getQuantity();
-        if (units == previous) {
+        int remaining = item.getQuantity() - units;
+        if (remaining == 0) {
             deleteItem(id);
             return;
         }
-        item.setQuantity(previous - units);
-        try {
-            saveAll();
-        } catch (IOException error) {
-            item.setQuantity(previous);
-            throw error;
-        }
+        item.setQuantity(remaining);
+        saveAll();
     }
 
     /** Selection sort rearranges a second array for display, keeping the shelf order. */

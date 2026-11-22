@@ -37,12 +37,13 @@ public class ExpiryHeroAI {
         int demoCount = demo.length;
         for (int i = 0; i < demoCount; i++) {
             if (!inventory.addItem(demo[i])) {
-                throw new IOException("Could not add demo lot: " + demo[i].getName());
+                throw new InvalidInputException("Could not add demo lot: " + demo[i].getName());
             }
         }
         waste.record(2, 1, false);
         waste.record(1, 1, true);
-        return "Demo kitchen loaded: 5 lots, 1 tofu used and 1 spinach discarded.";
+        return "Demo kitchen loaded: 5 lots. Tofu used: " + GroceryItem.unitsText(1)
+                + ". Spinach discarded: " + GroceryItem.unitsText(1) + ".";
     }
 
     /** Keep the original launcher usable. NetBeans F6 starts ConsoleApp directly. */

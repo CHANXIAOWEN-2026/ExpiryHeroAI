@@ -119,7 +119,8 @@ public class ExpiryHeroGUI implements ActionListener {
     /** Write one grocery into the eight displayed columns. */
     private void addRow(GroceryItem item, String state) {
         Object[] row = {item.getId(), item.getName(), item.getType(), item.getCategory(),
-                item.getQuantity(), item.getExpiryDate(), item.priceText(), state};
+                GroceryItem.unitsText(item.getQuantity()), item.getExpiryDate(),
+                item.priceText(), state};
         int cellCount = row.length;
         if (cellCount != rows.getColumnCount()) {
             throw new IllegalStateException("Inventory column count mismatch.");
@@ -189,7 +190,7 @@ public class ExpiryHeroGUI implements ActionListener {
                 saveLot(id, adding, fields);
                 return;
             } catch (InvalidInputException error) {
-                showProblem(error.getMessage());
+                showProblem("Check your input: " + error.getMessage());
             }
         }
     }
@@ -206,8 +207,7 @@ public class ExpiryHeroGUI implements ActionListener {
                 quantity, date, price);
         if (adding) {
             if (!app.inventory.addItem(change)) {
-                throw new InvalidInputException("Cannot add lot. Check ID, capacity "
-                        + "and write access to groceries.txt.");
+                throw new InvalidInputException("Cannot add lot. Check its ID and capacity.");
             }
         } else {
             app.inventory.editItem(change);
@@ -229,7 +229,8 @@ public class ExpiryHeroGUI implements ActionListener {
             }
             app.inventory.deleteItem(item.getId());
         } else {
-            String prompt = item.getName() + " has " + item.getQuantity() + " units. How many?";
+            String prompt = item.getName() + " has " + GroceryItem.unitsText(item.getQuantity())
+                    + ". How many?";
             String input = JOptionPane.showInputDialog(frame, prompt, action,
                     JOptionPane.QUESTION_MESSAGE);
             if (input == null) {
@@ -340,7 +341,7 @@ public class ExpiryHeroGUI implements ActionListener {
             refresh();
             showProblem("File error: " + error.getMessage());
         } catch (InvalidInputException error) {
-            showProblem(error.getMessage());
+            showProblem("Check your input: " + error.getMessage());
         }
     }
 }

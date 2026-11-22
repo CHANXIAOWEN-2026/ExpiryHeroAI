@@ -18,7 +18,8 @@ NetBeans uses the standard build/ directory. Clean and Build produces `dist/Expi
 4. Choose **13** to use, edit or discard a lot in the GUI. Restart to see the saved quantities and quiz score.
 
 - One lot uses whole units and one purchase price per unit. Editing or deleting a mistaken entry is a correction. Recording use or waste logs the actual quantity.
-- Today counts as zero days left. Fresh food warns at two days, packaged at three and frozen at seven. Past-date lots stay visible and can be discarded. Recipes and the use action require an in-date lot. The student also checks its condition and the package's storage instructions.
+- Today counts as zero days left. The **Status** column shows **Past Date** after the printed date, **Expiring Soon** from day zero through the warning threshold, and **OK** for a later date. The thresholds are two days for Fresh, three for Packaged and seven for Frozen. In menu **3**, try `OK` to find a date status or `Fresh` to find a food type. Past-date lots stay visible and can be discarded. Recipes and the use action require an in-date lot. The student also checks its condition and the package's storage instructions.
+- Quantities appear as **1 unit**, **2 units** or **0 units**. The console list, GUI table and movement prompts, recipes and weekly report all use `GroceryItem.unitsText(long)`.
 - A report covers today and the six preceding calendar dates. Unit waste rate is discarded units divided by all recorded units. Value waste rate uses RM amounts. A zero denominator displays **N/A**. Historical amounts use the price stored with each movement.
 
 ## Plain text files
@@ -48,6 +49,12 @@ A **movement** looks like this:
 
 The next ID is the highest **current** ID plus one, or 1 on an empty shelf. A former ID can be reused. Each movement keeps its own name and original price so reuse or editing cannot change an old report. The file preserves the entered numeric price, and the screen formats RM to two decimal places.
 
+### If a stock change fails
+
+The console and Swing show **Check your input** for invalid input and **File error** for a failed write. Adding, editing, deleting or recording food changes the in-memory inventory before writing `groceries.txt`. After a file error, the running app can still show the change. Check the file and restart to see what was saved before entering the movement again. If the stock was saved but appending to `waste_log.txt` failed, the error says the inventory was already updated.
+
+For the group leader's six-argument milk example, use a separate test copy and declare `public static void main(String[] args) throws java.io.IOException`, or catch that exception around `inventory.addItem(milk)`. The fourth-round `addItem` reports write errors through this checked exception. The original example can stay in the team's reference material.
+
 ## Configure ILMU for judging
 
 Copy the project's `config.example.txt` to **config.txt** in the working directory. Fill in a valid team `API_KEY`. The default model is `ilmu-mini-v3.3`; the optional `MODEL` setting selects a model available to that account. Menu **9** sends up to three eligible grocery lots; **10** sends the seven-day totals for three suggestions. A successful reply is labelled **ILMU online**. [ILMU Quickstart](https://docs.ilmu.ai/docs/getting-started/quickstart.md)
@@ -56,6 +63,7 @@ For an offline demonstration, leave the key empty or omit the file. When an AI f
 
 ## Team documents
 
+- [官方要求与评分对照](官方要求与评分对照.md) maps the published coursework and judging criteria to this project.
 - [要求检查表](要求检查表.md) connects each competition requirement to source and a demonstration.
 - [分工与讲解](分工与讲解.md) explains each member's methods and includes viva practice questions.
 - [Yj 的 feature-ai 交接](Yj_AI分支交接.md) lists the AI files, shared interfaces and selective Git steps.

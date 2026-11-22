@@ -16,11 +16,26 @@ Yj 的模块提供两个功能。菜单 **9 · AI recipe** 根据库存推荐菜
 ## 与组员代码的连接
 
 - 主程序加载 `InventoryManager` 并建立 `WasteTracker(inventory)`。两个字段 `app.recipe`、`app.wasteAdvice` 都声明为 `AIFeature` 类型，分别存入菜谱和浪费建议子类。菜单 9 调用 `app.recipe.run()`，菜单 10 调用 `app.wasteAdvice.run()`。运行时按实际子类选择三个抽象方法的实现，因而两个菜单共用同一套联网与日志流程。
-- 菜谱依赖 `InventoryManager.sortedItems()`、`getItemCount()` 以及 `GroceryItem.getName()`、`getQuantity()`、`getDaysUntilExpiry()`、`getWarningDays()`。程序按日期从近到远取最多三批，数量须大于零，剩余天数须在 0 至该类型提醒天数之间，两个边界均包含。每批的提醒天数取自对象，当前 Fresh 为 2 天、Packaged 为 3 天、Frozen 为 7 天。
+- 菜谱依赖 `InventoryManager.sortedItems()`、`getItemCount()` 以及 `GroceryItem.unitsText(long)`、`GroceryItem.getName()`、`getQuantity()`、`getDaysUntilExpiry()`、`getWarningDays()`。程序按日期从近到远取最多三批，数量须大于零，剩余天数须在 0 至该类型提醒天数之间，两个边界均包含。每批的提醒天数取自对象，当前 Fresh 为 2 天、Packaged 为 3 天、Frozen 为 7 天。
 - 浪费建议先调用 `WasteTracker.weeklyReport()` 从 `waste_log.txt` 统计最近七天。可联网时把本次报告传给 ILMU，离线时从同次统计的 `weeklyUsed()` 和 `weeklyWasted()` 取 RM 金额，据此给出购买、用餐及下周比较三条建议。
 - 两个功能都先构造提示，再调用 `AIHelper.ask(prompt)`。它先读密钥，缺密钥就返回指定的离线原因。有密钥但提示为空时，返回 `No ingredients to send to ILMU.`。这两种情况都在建立 HTTP 连接之前结束。父类捕获异常并生成本地回答。
-- `readContent()` 用 `indexOf` 找到回复的 `content` 字段，用 `substring` 从冒号后取值，再逐个字符读到结束引号。`readUnicode()` 核对四个十六进制数字，再用 `Integer.parseInt(digits, 16)` 转成一个 Java `char`。`\u83DC` 得到“菜”。遇到 `\uD83E\uDD66` 时，程序依次追加两个 `char`，屏幕就会显示 🥦。数字不合法或转义截断时，程序显示回复无法读取并给出本地建议。
 - 两个功能把时间、来源、功能名和完整回答追加到 `ai_log.txt` 后才返回。空提示标为 `Local inventory check`，其他离线结果标为 `Offline rules`，可读的在线回复标为 `ILMU online`。若日志写入失败，界面会收到 `IOException`。
+
+## Yj 现场讲解：readContent 怎样读完一条回复
+
+可以用这条小回复在纸上走一遍。JSON 里的反斜杠是传输用的字符，下面的例子按原文书写。
+
+```json
+{"choices":[{"message":{"content":"A\n\u83DC\"B"}}]}
+```
+
+1. **找到正文开头。** `indexOf("\"content\"")` 找键，再找它后面的冒号。`substring(colon + 1).trim()` 去掉冒号前面的部分和两端空白。值开头应当是双引号。找不到键、冒号或开始引号，就抛出 `AIServiceException`。
+2. **从下标 1 起逐个读。** 下标 0 是开始引号。`for` 每次读一个 `letter`。普通的 `A`、`B` 直接加进 `answer`。遇到正文的结束引号就返回累积的文字。空白回答和没有结束引号都走离线处理。
+3. **反斜杠告诉程序多看一个字符。** 遇到 `\` 时把 `i` 加一。`readEscape` 把 `n`、`r`、`t` 分别变成换行、回车、制表符。其他字符直接留下，所以 `\"` 得到一个显示用的引号，`\\` 得到一个反斜杠，`\/` 得到斜杠，`\b` 和 `\f` 得到字母 b 和 f。这个引号已在本次循环处理，不会结束正文。
+4. **小写 u 后面读四位。** 若后面还有四个字符，`substring(i + 1, i + 5)` 取出它们。`readUnicode` 用 `Integer.parseInt(digits, 16)` 按十六进制读数，再转成 `char`。例子中的 `83DC` 就是“菜”。`i += 4` 跳过用过的四位；后续循环从下一字符继续。四位不够或转换失败都会触发离线回退。
+5. **对照结果。** 显示文字的第一行是 `A`，第二行是 `菜"B`。`AIFeature.run` 给整条回答标注来源，`saveLog` 把相同文字写入 `ai_log.txt`。学习时可以把示例里的 `83DC` 换成 `8C46`，观察“菜”变成“豆”。
+
+`ask` 先调用 `readSetting("API_KEY", "")`，有密钥、有问题才查可选的 `MODEL`。配置很短，每次查一个设置都从文件开头读起。未配模型时使用 `ilmu-mini-v3.3`。`send` 和 `quote` 负责发请求，上面的三个读取方法只处理返回的正文。
 
 ## 评审机配置
 
@@ -62,13 +77,15 @@ finally { Pop-Location }
 | 对照日志 | 选 0 退出。若使用上述临时目录命令，在原 PowerShell 执行 `Get-Content -Encoding UTF8 (Join-Path $kitchenDir 'ai_log.txt')`。 | 刚才的库存检查、离线菜谱和离线建议均有时间及功能名，正文与界面一致。 |
 | 真实在线模式 | 在同一测试厨房放入含有效密钥的 `config.txt`，再次从该目录启动，分别选 9 和 10。 | HTTP 200 且回答可读时，显示并记录 `ILMU online`；服务拒绝请求或超时时，显示原因并返回本地方案。真实模型的具体措辞会变化。 |
 
-本机回环 HTTP 服务使用测试密钥验证了原始中文、四位十六进制转义、emoji、引号、反斜杠和换行。错误回复包括转义截断、无效数字、未知转义和缺右引号。服务返回 HTTP 401、回复内容为空和等待 15 秒超时的情况也已测试。两条菜单的离线建议及其日志用实际库存与账本核对。真实 ILMU 账号仍需用团队密钥验证。
+本机回环 HTTP 服务使用测试密钥验证了原始中文、四位十六进制转义、emoji、引号、反斜杠和换行。另测了回车、制表符和原样保留的 b、f、斜杠、未知字符 q。转义截断、无效十六进制或缺右引号会触发本地回答。服务返回 HTTP 401、回复内容为空和等待 15 秒超时的情况也已测试。两条菜单的离线建议及其日志用实际库存与账本核对。真实 ILMU 账号仍需用团队密钥验证。
 
 ## 在 feature-ai 上选择性暂存
 
+组内 Step 4 给 Yj 分配 `feature-ai`，所发清单该行未勾选。本机已能看到同名本地分支。第四轮提交保存在课程整合分支。四人完整分支名与原始勾选状态见[分工与讲解](分工与讲解.md)。
+
 仓库根 `.gitignore` 已列出 `config.txt`、`ai_log.txt`、`groceries.txt`、`waste_log.txt`、`progress.txt`、`report.txt` 和生成目录。ignore 规则对已跟踪文件不会自动生效。可以先用 `git check-ignore -v -- ExpiryHeroAI/config.txt ExpiryHeroAI/ai_log.txt` 核对本地路径的规则，再以 `git ls-files -- ExpiryHeroAI/config.txt ExpiryHeroAI/ai_log.txt` 检查这两项是否已被跟踪。
 
-以下命令供 Yj 在自己的 `feature-ai` 工作副本中使用。先用 `git branch --show-current` 核对分支，再用 `git diff --cached --name-only` 查看是否已有其他人的暂存内容。如果第二轮修改已提交到本地课程分支，且下列目标路径没有个人待保留的改动，可从该分支取回五个类和一个空模板。若第二轮修改仍在工作目录中，可逐文件复制到独立的 `feature-ai` 工作副本。已有同名改动时，先在 GitHub Desktop 对照后逐文件合入。
+以下命令供 Yj 在自己的 `feature-ai` 工作副本中使用。先用 `git branch --show-current` 核对分支，再用 `git diff --cached --name-only` 查看是否已有其他人的暂存内容。确认下列目标路径没有个人待保留的改动后，可从本地课程分支取回五个类和一个空模板。已有同名改动时，先在 GitHub Desktop 对照后逐文件合入。
 
 ```powershell
 $module = "ExpiryHeroAI/src/expiryhero"

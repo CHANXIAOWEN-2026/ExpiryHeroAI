@@ -85,8 +85,7 @@ public class ConsoleApp {
             case 1:
                 GroceryItem added = enterItem(null);
                 if (!app.inventory.addItem(added)) {
-                    throw new InvalidInputException("Cannot add lot. Check ID, capacity "
-                            + "and write access to groceries.txt.");
+                    throw new InvalidInputException("Cannot add lot. Check its ID and capacity.");
                 }
                 System.out.println("Added lot #" + added.getId());
                 break;
@@ -219,13 +218,14 @@ public class ConsoleApp {
     /** Choices 6 and 7 share the same quantity prompt and stock check. */
     private void record(boolean discarded) throws IOException {
         GroceryItem item = selectItem();
-        String prompt = "Units to record (available " + item.getQuantity() + ")";
+        String prompt = "Units to record (" + GroceryItem.unitsText(item.getQuantity())
+                + " available)";
         int quantity = integer(read(prompt));
         app.waste.record(item.getId(), quantity, discarded);
         if (discarded) {
-            System.out.println("Recorded " + quantity + " discarded.");
+            System.out.println("Recorded " + GroceryItem.unitsText(quantity) + " discarded.");
         } else {
-            System.out.println("Recorded " + quantity + " eaten.");
+            System.out.println("Recorded " + GroceryItem.unitsText(quantity) + " eaten.");
         }
     }
 

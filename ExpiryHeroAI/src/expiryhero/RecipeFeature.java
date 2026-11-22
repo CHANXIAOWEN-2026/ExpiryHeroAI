@@ -51,7 +51,7 @@ public class RecipeFeature extends AIFeature {
         String result = "";
         for (int i = 0; i < count; i++) {
             GroceryItem item = lots[i];
-            result += "- " + item.getName() + ", quantity " + item.getQuantity()
+            result += "- " + item.getName() + ", " + GroceryItem.unitsText(item.getQuantity())
                     + ", printed date in " + item.getDaysUntilExpiry() + " day(s).\n";
         }
         return result.trim();

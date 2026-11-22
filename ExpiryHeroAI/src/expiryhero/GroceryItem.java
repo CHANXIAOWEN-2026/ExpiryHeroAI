@@ -91,7 +91,7 @@ public class GroceryItem {
         if (days <= getWarningDays()) {
             return "Expiring Soon";
         }
-        return "Fresh";
+        return "OK";
     }
 
     public String getStorageTip() {
@@ -141,6 +141,14 @@ public class GroceryItem {
         return String.format(Locale.ROOT, "%.2f", price);
     }
 
+    /** Use the singular label for one food unit and the plural for every other count. */
+    static String unitsText(long count) {
+        if (count == 1) {
+            return "1 unit";
+        }
+        return count + " units";
+    }
+
     boolean comesBefore(GroceryItem other) {
         int result = expiryDate.compareTo(other.getExpiryDate());
         if (result == 0) {
@@ -160,7 +168,7 @@ public class GroceryItem {
 
     String description() {
         return "#" + id + "  " + name + " | " + getType() + " / " + category
-                + " | " + quantity + " units at RM " + priceText()
+                + " | " + unitsText(quantity) + " at RM " + priceText()
                 + " | " + expiryDate + " | " + getExpiryStatus();
     }
 

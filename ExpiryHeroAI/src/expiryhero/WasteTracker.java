@@ -111,8 +111,8 @@ public class WasteTracker {
         long totalUnits = usedUnits + wastedUnits;
         double totalRM = usedRM + wastedRM;
         return "Weekly kitchen report | 7 days ending " + DateHelper.today()
-                + "\nUsed: " + usedUnits + " units | RM " + money(usedRM)
-                + "\nDiscarded: " + wastedUnits + " units | RM " + money(wastedRM)
+                + "\nUsed: " + GroceryItem.unitsText(usedUnits) + " | RM " + money(usedRM)
+                + "\nDiscarded: " + GroceryItem.unitsText(wastedUnits) + " | RM " + money(wastedRM)
                 + "\nWaste rate by units: " + percent(wastedUnits, totalUnits)
                 + "\nWaste rate by purchase value: " + percent(wastedRM, totalRM);
     }

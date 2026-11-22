@@ -1,48 +1,43 @@
 package expiryhero;
 
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.SocketTimeoutException;
-import java.net.URI;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
+import java.io.*;
+import java.net.*;
+import java.util.Scanner;
+import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** Module owner: Yj. Sends prompts to ILMU and reads the answer in the content field. */
+/** Module owner: Yj. Send a question to ILMU and read its text reply. */
 public class AIHelper {
     private static final String ENDPOINT = "https://api.ilmu.ai/v1/chat/completions";
-    private static final String NO_KEY = "AI is offline (no API key in config.txt). "
-            + "Showing a local suggestion instead.";
     private static final String UNREADABLE = "ILMU returned no readable content.";
-    private String apiKey;
-    private String model;
 
-    /** Make one chat request. A failed request lets the feature use local rules. */
+    /** Ask ILMU for one reply or give the feature a reason to use its offline answer. */
     public String ask(String prompt) throws AIServiceException {
-        readConfig();
+        String key = readSetting("API_KEY", "");
+        if (key.isEmpty()) {
+            throw new AIServiceException("AI is offline (no API key in config.txt). "
+                    + "Showing a local suggestion instead.");
+        }
         if (prompt.isEmpty()) {
             throw new AIServiceException("No ingredients to send to ILMU.");
         }
+        String model = readSetting("MODEL", "ilmu-mini-v3.3");
         HttpURLConnection connection = null;
         try {
-            URL url = URI.create(ENDPOINT).toURL();
-            connection = (HttpURLConnection) url.openConnection();
+            connection = (HttpURLConnection) URI.create(ENDPOINT).toURL().openConnection();
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(15000);
             connection.setRequestMethod("POST");
-            connection.setRequestProperty("Authorization", "Bearer " + apiKey);
+            connection.setRequestProperty("Authorization", "Bearer " + key);
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             connection.setDoOutput(true);
-            send(connection, prompt);
+            send(connection, model, prompt);
             int status = connection.getResponseCode();
             if (status != 200) {
                 throw new AIServiceException("ILMU returned HTTP " + status + ".");
             }
-            return readContent(readBody(connection));
+            try (InputStream reply = connection.getInputStream()) {
+                return readContent(new String(reply.readAllBytes(), UTF_8));
+            }
         } catch (SocketTimeoutException error) {
             throw new AIServiceException("ILMU timed out.");
         } catch (IOException error) {
@@ -54,98 +49,66 @@ public class AIHelper {
         }
     }
 
-    /** Read one NAME=value setting per line from the program's working directory. */
-    private void readConfig() throws AIServiceException {
-        File config = new File("config.txt");
-        if (!config.isFile()) {
-            throw new AIServiceException(NO_KEY);
-        }
-        apiKey = "";
-        model = "ilmu-mini-v3.3";
-        try (BufferedReader in = new BufferedReader(
-                new FileReader(config, StandardCharsets.UTF_8))) {
-            String line = in.readLine();
-            while (line != null) {
+    /** Find one setting in config.txt or keep its default value. */
+    private String readSetting(String name, String fallback) {
+        try (Scanner in = new Scanner(new File("config.txt"), "UTF-8")) {
+            while (in.hasNextLine()) {
+                String line = in.nextLine();
                 int split = line.indexOf('=');
-                if (split > 0) {
-                    String name = line.substring(0, split).trim();
+                if (split >= 0 && line.substring(0, split).trim().equalsIgnoreCase(name)) {
                     String value = line.substring(split + 1).trim();
-                    if (name.equalsIgnoreCase("API_KEY")) {
-                        apiKey = value;
-                    }
-                    if (name.equalsIgnoreCase("MODEL") && !value.isEmpty()) {
-                        model = value;
+                    if (!value.isEmpty() || name.equals("API_KEY")) {
+                        fallback = value;
                     }
                 }
-                line = in.readLine();
             }
-        } catch (IOException error) {
-            throw new AIServiceException("Cannot read config.txt.");
+        } catch (FileNotFoundException error) {
+            return fallback;
         }
-        if (apiKey.isEmpty()) {
-            throw new AIServiceException(NO_KEY);
-        }
+        return fallback;
     }
 
-    /** Build the supported ILMU chat JSON using string concatenation. */
-    private void send(HttpURLConnection connection, String prompt) throws IOException {
+    /** Write the model and prompt into the request body. */
+    private void send(HttpURLConnection connection, String model, String prompt)
+            throws IOException {
         String body = "{\"model\":" + quote(model) + ",\"messages\":[{\"role\":\"user\","
                 + "\"content\":" + quote(prompt) + "}],\"max_tokens\":700}";
         try (OutputStream out = connection.getOutputStream()) {
-            out.write(body.getBytes(StandardCharsets.UTF_8));
+            out.write(body.getBytes(UTF_8));
         }
     }
 
-    /** Encode quotes and line breaks inside a JSON string. */
+    /** Put quotes around text and escape the characters used in JSON strings. */
     private String quote(String value) {
-        String escaped = value.replace("\\", "\\\\").replace("\"", "\\\"");
-        escaped = escaped.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t");
-        return "\"" + escaped + "\"";
+        String text = value.replace("\\", "\\\\").replace("\"", "\\\"");
+        return "\"" + text.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t") + "\"";
     }
 
-    /** Read the response as UTF-8 text. */
-    private String readBody(HttpURLConnection connection) throws IOException {
-        String response = "";
-        InputStreamReader input = new InputStreamReader(connection.getInputStream(),
-                StandardCharsets.UTF_8);
-        try (BufferedReader in = new BufferedReader(input)) {
-            String line = in.readLine();
-            while (line != null) {
-                response += line;
-                line = in.readLine();
-            }
-        }
-        return response;
-    }
-
-    /** Read the quoted content, skipping an escaped quote when looking for its end. */
+    /** Copy content until its closing quote, decoding escapes along the way. */
     private String readContent(String json) throws AIServiceException {
         int field = json.indexOf("\"content\"");
         int colon = json.indexOf(':', field);
-        if (field < 0 || colon < 0) {
-            throw new AIServiceException(UNREADABLE);
-        }
         String value = json.substring(colon + 1).trim();
-        if (!value.startsWith("\"")) {
+        if (field < 0 || colon < 0 || !value.startsWith("\"")) {
             throw new AIServiceException(UNREADABLE);
         }
         String answer = "";
         for (int i = 1; i < value.length(); i++) {
             char letter = value.charAt(i);
             if (letter == '"') {
-                if (!answer.trim().isEmpty()) {
-                    return answer;
-                }
-                break;
-            }
-            if (letter == '\\') {
-                i++;
-                if (i == value.length()) {
+                if (answer.isBlank()) {
                     break;
                 }
+                return answer;
+            }
+            if (letter == '\\' && i + 1 < value.length()) {
+                i++;
                 letter = value.charAt(i);
                 if (letter == 'u') {
-                    letter = readUnicode(value, i + 1);
+                    if (i + 4 >= value.length()) {
+                        break;
+                    }
+                    letter = readUnicode(value.substring(i + 1, i + 5));
                     i += 4;
                 } else {
                     letter = readEscape(letter);
@@ -156,39 +119,22 @@ public class AIHelper {
         throw new AIServiceException(UNREADABLE);
     }
 
-    /** Convert four hexadecimal digits into one Java char. */
-    private char readUnicode(String value, int start) throws AIServiceException {
-        if (start + 4 > value.length()) {
+    /** Turn four hexadecimal digits into one Java character. */
+    private char readUnicode(String digits) throws AIServiceException {
+        try {
+            return (char) Integer.parseInt(digits, 16);
+        } catch (NumberFormatException error) {
             throw new AIServiceException(UNREADABLE);
         }
-        String digits = value.substring(start, start + 4);
-        for (int i = 0; i < digits.length(); i++) {
-            if ("0123456789abcdefABCDEF".indexOf(digits.charAt(i)) < 0) {
-                throw new AIServiceException(UNREADABLE);
-            }
-        }
-        return (char) Integer.parseInt(digits, 16);
     }
 
-    /** Decode the single-letter escapes allowed inside a JSON string. */
-    private char readEscape(char letter) throws AIServiceException {
+    /** Decode n, r and t and keep any other escaped character as written. */
+    private char readEscape(char letter) {
         switch (letter) {
-            case 'n':
-                return '\n';
-            case 'r':
-                return '\r';
-            case 't':
-                return '\t';
-            case 'b':
-                return '\b';
-            case 'f':
-                return '\f';
-            case '"':
-            case '\\':
-            case '/':
-                return letter;
-            default:
-                throw new AIServiceException(UNREADABLE);
+            case 'n': return '\n';
+            case 'r': return '\r';
+            case 't': return '\t';
+            default: return letter;
         }
     }
 }
