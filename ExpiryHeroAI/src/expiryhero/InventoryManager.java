@@ -181,6 +181,20 @@ public final class InventoryManager {
         return sorted;
     }
 
+    /** Fill the caller's small array with in-date, expiring lots, earliest first. */
+    int findExpiringLots(GroceryItem[] results) {
+        GroceryItem[] sorted = sortedItems();
+        int sortedCount = sorted.length;
+        int found = 0;
+        for (int i = 0; i < sortedCount && found < results.length; i++) {
+            if (sorted[i].getExpiryStatus().equals("Expiring Soon")) {
+                results[found] = sorted[i];
+                found++;
+            }
+        }
+        return found;
+    }
+
     /** Create the food subtype selected in the menu or form. */
     public static GroceryItem makeItem(String type, int id, String name, String category,
             int quantity, String expiry, double price) {

@@ -22,7 +22,8 @@ public class RecipeFeature extends AIFeature {
     /** Prepare the eligible lots before trying either the online or the local recipe. */
     @Override
     protected String buildPrompt() {
-        selectSoon();
+        // Recipes and sharing use the same warning period for each type of food.
+        count = inventory.findExpiringLots(lots);
         if (count == 0) {
             return "";
         }
@@ -32,21 +33,7 @@ public class RecipeFeature extends AIFeature {
                 + describeLots();
     }
 
-    /** Keep existing date order and apply each food type's own warning period. */
-    private void selectSoon() {
-        GroceryItem[] sorted = inventory.sortedItems();
-        int itemCount = inventory.getItemCount();
-        count = 0;
-        for (int i = 0; i < itemCount && count < lots.length; i++) {
-            GroceryItem item = sorted[i];
-            long days = item.getDaysUntilExpiry();
-            if (item.getQuantity() > 0 && days >= 0 && days <= item.getWarningDays()) {
-                lots[count] = item;
-                count++;
-            }
-        }
-    }
-
+    /** Describe the selected lots for the prompt and the local recipe. */
     private String describeLots() {
         String result = "";
         for (int i = 0; i < count; i++) {

@@ -31,6 +31,7 @@ replay_pid*
 config.txt
 groceries.txt
 waste_log.txt
+share_list.txt
 ai_log.txt
 progress.txt
 report.txt

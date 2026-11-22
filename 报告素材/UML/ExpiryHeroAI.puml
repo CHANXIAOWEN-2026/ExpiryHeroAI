@@ -1,0 +1,174 @@
+@startuml
+' UML for the round-five NetBeans project. Groups label responsibilities within package expiryhero.
+skinparam backgroundColor #FFFFFF
+skinparam shadowing false
+skinparam dpi 160
+skinparam groupInheritance 3
+skinparam defaultFontName Arial
+skinparam defaultFontSize 13
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam classFontStyle bold
+skinparam packageFontStyle bold
+skinparam ArrowColor #526674
+skinparam PackageBorderColor #9AACB3
+skinparam ClassBorderColor #49606A
+skinparam ClassBackgroundColor #FFFFFF
+skinparam nodesep 20
+skinparam ranksep 32
+hide empty members
+hide circle
+title ExpiryHero AI  |  Class diagram
+
+package "User interfaces" #EFF5F8 {
+    class ConsoleApp {
+        -input : Scanner
+        -app : ExpiryHeroAI
+        +{static} main(args : String[]) : void
+        ~{static} kitchenSummary(inventory) : String
+    }
+    class ExpiryHeroGUI {
+        -app : ExpiryHeroAI
+        -table : JTable
+        +{static} open(app : ExpiryHeroAI) : void
+        +actionPerformed(event) : void
+    }
+    class StatusCellRenderer {
+        #setValue(value : Object) : void
+    }
+    class DefaultTableCellRenderer <<Swing>>
+    DefaultTableCellRenderer <|-- StatusCellRenderer
+    ExpiryHeroGUI ..> StatusCellRenderer : renders status
+}
+package "Kitchen and activity" #F4F2FB {
+    class ExpiryHeroAI {
+        +inventory : InventoryManager
+        +waste : WasteTracker
+        +learning : LearningChallenge
+        +recipe, wasteAdvice : AIFeature
+        +share : ShareMessageFeature
+        +loadDemoKitchen() : String
+    }
+    class WasteTracker {
+        -inventory : InventoryManager
+        -usedUnits, wastedUnits : long
+        -usedRM, wastedRM : double
+        +record(id, quantity, discarded) : void
+        +weeklyReport() : String
+        +exportReport() : String
+    }
+    class LearningChallenge {
+        -inventory : InventoryManager
+        -choices : GroceryItem[]
+        -choiceCount : int
+        +newQuestion() : String
+        +answer(choice : int) : String
+        +score() : String
+    }
+    ExpiryHeroAI -right-> WasteTracker
+    ExpiryHeroAI -right-> LearningChallenge
+}
+package "Inventory and food types" #EFF7F1 {
+    class InventoryManager {
+        -items : GroceryItem[]
+        -itemCount : int
+        +addItem(item) : boolean
+        +deleteItem(id : int) : void
+        +sortedItems() : GroceryItem[]
+        ~findExpiringLots(results : GroceryItem[]) : int
+        +load() : void
+        -saveAll() : void
+    }
+    class GroceryItem {
+        -id, quantity : int
+        -name, category, expiryDate : String
+        -price : double
+        +getExpiryStatus() : String
+        +getType() : String
+        +getStorageTip() : String
+        +getWarningDays() : int
+    }
+    class FreshFood {
+        +getType() : String
+        +getStorageTip() : String
+        +getWarningDays() : int
+    }
+    class PackagedFood {
+        +getType() : String
+        +getStorageTip() : String
+        +getWarningDays() : int
+    }
+    class FrozenFood {
+        +getType() : String
+        +getStorageTip() : String
+        +getWarningDays() : int
+    }
+    class DateHelper {
+        +{static} daysLeft(printedDate : String) : int
+        +{static} today() : String
+    }
+    class InvalidInputException <<unchecked>> {
+        +InvalidInputException(message : String)
+    }
+    GroceryItem <|-- FreshFood
+    GroceryItem <|-- PackagedFood
+    GroceryItem <|-- FrozenFood
+    InventoryManager --> "0..100" GroceryItem : stocks
+    GroceryItem .right.> DateHelper
+    DateHelper -[hidden]down- InvalidInputException
+    GroceryItem .right.> InvalidInputException : throws
+}
+package "AI requests and local answers" #FBF5EA {
+    abstract class AIFeature {
+        -ai : AIHelper
+        +run() : String
+        +{abstract} featureName() : String
+        #{abstract} buildPrompt() : String
+        #{abstract} offlineAnswer() : String
+        #finishAnswer(answer : String) : String
+    }
+    class RecipeFeature {
+        -inventory : InventoryManager
+        -lots : GroceryItem[]
+        -count : int
+        +featureName() : String
+        #buildPrompt() : String
+        #offlineAnswer() : String
+    }
+    class WasteAdviceFeature {
+        -waste : WasteTracker
+        +featureName() : String
+        #buildPrompt() : String
+        #offlineAnswer() : String
+    }
+    class ShareMessageFeature {
+        -inventory : InventoryManager
+        -lots : GroceryItem[]
+        -count : int
+        -audience : String
+        +setAudience(choice : int) : void
+        +featureName() : String
+        #buildPrompt() : String
+        #offlineAnswer() : String
+        #finishAnswer(answer : String) : String
+    }
+    class AIHelper {
+        -{static} ENDPOINT : String
+        +ask(prompt : String) : String
+        -readContent(json : String) : String
+    }
+    class AIServiceException <<checked>> {
+        +AIServiceException(message : String)
+    }
+    AIFeature <|-- RecipeFeature
+    AIFeature <|-- WasteAdviceFeature
+    AIFeature <|-- ShareMessageFeature
+    AIFeature -right-> AIHelper : asks
+    AIHelper ..> AIServiceException : throws
+}
+
+ConsoleApp --> ExpiryHeroAI
+ExpiryHeroGUI --> ExpiryHeroAI
+ExpiryHeroAI --> InventoryManager
+ExpiryHeroAI --> AIFeature : runs features
+@enduml

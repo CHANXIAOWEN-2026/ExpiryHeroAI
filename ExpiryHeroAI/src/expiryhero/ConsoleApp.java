@@ -60,7 +60,8 @@ public class ConsoleApp {
         System.out.println("5 Delete lot      6 Record eaten       7 Record discarded");
         System.out.println("8 Weekly report   9 AI recipe         10 AI waste advice");
         System.out.println("11 Challenge     12 Learning score    13 Open GUI     14 About");
-        System.out.println("15 Load demo kitchen                   0 Exit");
+        // Menu 16 prepares a draft for the student to share.
+        System.out.println("15 Load demo kitchen   16 Share food with community    0 Exit");
     }
 
     /** Count date statuses across all lots for both the text menu and the dashboard. */
@@ -147,8 +148,11 @@ public class ConsoleApp {
             case 15:
                 System.out.println(app.loadDemoKitchen());
                 break;
+            case 16:
+                shareFood();
+                break;
             default:
-                throw new InvalidInputException("Choose a number from 0 to 15.");
+                throw new InvalidInputException("Choose a number from 0 to 16.");
         }
     }
 
@@ -229,6 +233,17 @@ public class ConsoleApp {
         }
     }
 
+    /** Ask who should receive a draft. Cancel before creating or saving anything. */
+    private void shareFood() throws IOException {
+        int choice = integer(read("Draft for 1 Roommates, 2 Community group, or 0 Cancel"));
+        if (choice == 0) {
+            System.out.println("Sharing cancelled.");
+            return;
+        }
+        app.share.setAudience(choice);
+        System.out.println(app.share.run());
+    }
+
     /** Ask the learning module for one question, then submit one numbered answer. */
     private void practise() throws IOException {
         System.out.println(app.learning.newQuestion());
@@ -262,9 +277,9 @@ public class ConsoleApp {
     /** Both interfaces show the same competition track and reason for tracking food waste. */
     public static String about() {
         return "ExpiryHero AI | Track 7: Community & Social Impact\n"
-                + "Plan meals around groceries that will expire soon.\n"
-                + "SDG 12: Responsible Consumption and Production. "
-                + "Record eaten and discarded food to learn where a smaller purchase "
-                + "could reduce waste.";
+                + "SDG 12: Responsible Consumption and Production. Plan meals and offer "
+                + "surplus groceries before they are wasted.\n"
+                + "SDG 2: Zero Hunger. Share a food offer with roommates or a community "
+                + "group so more people can use the available food.";
     }
 }

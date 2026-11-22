@@ -10,6 +10,8 @@ public class ExpiryHeroAI {
     public final LearningChallenge learning;
     public final AIFeature recipe;
     public final AIFeature wasteAdvice;
+    // This feature also lets the student choose the audience before calling run().
+    public final ShareMessageFeature share;
 
     /** Both interfaces receive this object and share its inventory and features. */
     public ExpiryHeroAI() {
@@ -18,6 +20,7 @@ public class ExpiryHeroAI {
         learning = new LearningChallenge(inventory);
         recipe = new RecipeFeature(inventory);
         wasteAdvice = new WasteAdviceFeature(waste);
+        share = new ShareMessageFeature(inventory);
     }
 
     /** Load five dated lots and record two sample movements for an empty kitchen. */

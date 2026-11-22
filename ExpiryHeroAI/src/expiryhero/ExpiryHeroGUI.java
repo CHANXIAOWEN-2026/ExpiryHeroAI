@@ -1,9 +1,6 @@
 package expiryhero;
 
-import java.awt.BorderLayout;
-import java.awt.Dimension;
-import java.awt.FlowLayout;
-import java.awt.GridLayout;
+import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.IOException;
@@ -30,28 +27,52 @@ public class ExpiryHeroGUI implements ActionListener {
     /** Create the two tabs, display the stock and open the window. */
     private ExpiryHeroGUI(ExpiryHeroAI app) {
         this.app = app;
-        frame.add(new JLabel("Welcome to ExpiryHero AI!"), BorderLayout.NORTH);
+        frame.add(header(), BorderLayout.NORTH);
         tabs.addTab("Dashboard", dashboard());
         tabs.addTab("Inventory", inventoryPanel());
         frame.add(tabs, BorderLayout.CENTER);
         frame.add(status, BorderLayout.SOUTH);
-        frame.setSize(850, 550);
-        frame.setMinimumSize(new Dimension(680, 440));
+        frame.setSize(1000, 650);
+        frame.setMinimumSize(new Dimension(760, 500));
         frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         frame.setLocationRelativeTo(null);
         refresh();
         frame.setVisible(true);
     }
 
-    /** The dashboard shows stock totals and displays the result of the last tool used. */
+    /** Keep the kitchen name, sharing goal and live stock count above both tabs. */
+    private JPanel header() {
+        JPanel band = new JPanel(new BorderLayout(12, 4));
+        band.setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
+        band.setBackground(new Color(32, 75, 61));
+        JLabel title = new JLabel("ExpiryHero AI");
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 24f));
+        JLabel tagline = new JLabel("Use food in time. Share what you can.");
+        title.setForeground(Color.WHITE);
+        tagline.setForeground(Color.WHITE);
+        totals.setForeground(Color.WHITE);
+        band.add(title, BorderLayout.CENTER);
+        band.add(tagline, BorderLayout.SOUTH);
+        band.add(totals, BorderLayout.EAST);
+        return band;
+    }
+
+    /** Put related actions together and show their results directly underneath. */
     private JPanel dashboard() {
         JPanel panel = new JPanel(new BorderLayout(8, 12));
-        panel.add(totals, BorderLayout.NORTH);
-        JPanel actions = new JPanel(new GridLayout(0, 3, 6, 6));
-        String[] names = {"Weekly report", "Export report", "About / SDGs", "Meal idea (AI)",
-                "Waste advice (AI)", "Learning progress", "Kitchen challenge", "Load demo kitchen"};
-        addButtons(actions, names);
-        panel.add(actions, BorderLayout.SOUTH);
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 12, 8, 12));
+        JPanel actions = new JPanel(new GridLayout(1, 3, 10, 0));
+        actions.add(buttonGroup("Community kitchen", new String[]{"Load demo kitchen",
+            "Meal idea (AI)", "Share food with community"}));
+        actions.add(buttonGroup("Waste and reports", new String[]{"Weekly report", "Export report",
+            "Waste advice (AI)"}));
+        actions.add(buttonGroup("Learning", new String[]{"Kitchen challenge", "Learning progress",
+            "About / SDGs"}));
+        panel.add(actions, BorderLayout.NORTH);
+        // Use one built-in reading font for both grocery rows and longer results.
+        table.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 14));
+        output.setFont(table.getFont());
+        output.setMargin(new Insets(10, 12, 10, 12));
         output.setEditable(false);
         output.setLineWrap(true);
         output.setWrapStyleWord(true);
@@ -60,9 +81,18 @@ public class ExpiryHeroGUI implements ActionListener {
         return panel;
     }
 
+    /** A titled Swing panel keeps each group of buttons together at any window size. */
+    private JPanel buttonGroup(String title, String[] names) {
+        JPanel group = new JPanel(new GridLayout(0, 1, 0, 4));
+        group.setBorder(BorderFactory.createTitledBorder(title));
+        addButtons(group, names);
+        return group;
+    }
+
     /** The table is read-only. Stock changes go through the validated forms below it. */
     private JPanel inventoryPanel() {
-        JPanel panel = new JPanel(new BorderLayout(6, 6));
+        JPanel panel = new JPanel(new BorderLayout(8, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(8, 12, 8, 12));
         JPanel filter = new JPanel(new FlowLayout(FlowLayout.LEFT));
         filter.add(new JLabel("Find a lot"));
         filter.add(search);
@@ -71,19 +101,20 @@ public class ExpiryHeroGUI implements ActionListener {
         addButtons(filter, new String[]{"Search", "Show all", "Storage tip"});
         panel.add(filter, BorderLayout.NORTH);
 
-        String[] columns = {"ID", "Grocery", "Type", "Category", "Quantity", "Printed date",
-                "RM / unit", "Status"};
-        int columnCount = columns.length;
-        for (int i = 0; i < columnCount; i++) {
-            rows.addColumn(columns[i]);
-        }
+        rows.setColumnIdentifiers(new String[]{"ID", "Grocery", "Type", "Category", "Quantity",
+            "Printed date", "RM / unit", "Status"});
+        // Text and colour show the date status, including when the row is selected.
+        table.getColumn("Status").setCellRenderer(new StatusCellRenderer());
+        table.getColumn("ID").setMaxWidth(55);
+        table.setRowHeight(30);
+        table.setFillsViewportHeight(true);
         table.setDefaultEditor(Object.class, null);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         panel.add(new JScrollPane(table), BorderLayout.CENTER);
 
         JPanel actions = new JPanel(new GridLayout(1, 0, 6, 0));
-        String[] buttons = {"Add lot", "Edit lot", "Delete lot", "Record use", "Record waste"};
-        addButtons(actions, buttons);
+        addButtons(actions, new String[]{"Add lot", "Edit lot", "Delete lot", "Record use",
+            "Record waste"});
         panel.add(actions, BorderLayout.SOUTH);
         return panel;
     }
@@ -117,15 +148,9 @@ public class ExpiryHeroGUI implements ActionListener {
     }
 
     /** Write one grocery into the eight displayed columns. */
-    private void addRow(GroceryItem item, String state) {
-        Object[] row = {item.getId(), item.getName(), item.getType(), item.getCategory(),
-                GroceryItem.unitsText(item.getQuantity()), item.getExpiryDate(),
-                item.priceText(), state};
-        int cellCount = row.length;
-        if (cellCount != rows.getColumnCount()) {
-            throw new IllegalStateException("Inventory column count mismatch.");
-        }
-        rows.addRow(row);
+    private void addRow(GroceryItem lot, String state) {
+        rows.addRow(new Object[]{lot.getId(), lot.getName(), lot.getType(), lot.getCategory(),
+            GroceryItem.unitsText(lot.getQuantity()), lot.getExpiryDate(), lot.priceText(), state});
     }
 
     /** The ID stays the same when searching or sorting changes a lot's row number. */
@@ -141,11 +166,9 @@ public class ExpiryHeroGUI implements ActionListener {
     /** Prefill the six fields from the selected lot, or use defaults when adding. */
     private void editForm(String action, GroceryItem item) throws IOException {
         boolean adding = item == null;
-        int id;
+        int id = app.inventory.nextId();
         String[] values = {"", "", "Fresh", "1", DateHelper.today(), "0.00"};
-        if (adding) {
-            id = app.inventory.nextId();
-        } else {
+        if (!adding) {
             id = item.getId();
             values[0] = item.getName();
             values[1] = item.getCategory();
@@ -157,8 +180,7 @@ public class ExpiryHeroGUI implements ActionListener {
         int fieldCount = values.length;
         JTextField[] fields = new JTextField[fieldCount];
         JPanel form = formPanel(values, fields);
-        String title = action + " #" + id;
-        confirmForm(form, title, id, adding, fields);
+        confirmForm(form, action + " #" + id, id, adding, fields);
     }
 
     /** Pair each visible field label with its editable value. */
@@ -281,11 +303,21 @@ public class ExpiryHeroGUI implements ActionListener {
                 output.setText(app.waste.weeklyReport());
                 break;
             case "Export report":
-                String report = app.waste.exportReport();
-                output.setText("Saved report.txt in the working folder.\n\n" + report);
+                output.setText("Saved report.txt in the working folder.\n\n"
+                        + app.waste.exportReport());
                 break;
             case "Meal idea (AI)":
                 output.setText(app.recipe.run());
+                break;
+            case "Share food with community":
+                // Preparing a draft is optional; cancelling here writes no files.
+                int audience = JOptionPane.showOptionDialog(frame, "Who will receive the draft?",
+                        action, JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
+                        null, new String[]{"Roommates", "Community group", "Cancel"}, "Roommates");
+                if (audience == 0 || audience == 1) {
+                    app.share.setAudience(audience + 1);
+                    output.setText(app.share.run());
+                }
                 break;
             case "Waste advice (AI)":
                 output.setText(app.wasteAdvice.run());
@@ -307,6 +339,8 @@ public class ExpiryHeroGUI implements ActionListener {
             default:
                 throw new InvalidInputException("Unknown dashboard action.");
         }
+        // The dashboard result replaces a previous inventory confirmation.
+        status.setText(" ");
         output.setCaretPosition(0);
     }
 

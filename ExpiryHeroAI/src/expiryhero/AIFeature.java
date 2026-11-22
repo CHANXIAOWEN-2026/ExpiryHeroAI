@@ -7,13 +7,15 @@ import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 
-/** Module owner: Yj. Shared online request, offline fallback and logging for both features. */
+/** Module owner: Yj. Share the online request, offline fallback and log across all AI features. */
 public abstract class AIFeature {
     private final AIHelper ai = new AIHelper();
 
     /** Name this feature in the display and log. */
     public abstract String featureName();
+    /** Build a request from the current kitchen data. */
     protected abstract String buildPrompt() throws IOException;
+    /** Give a local answer when the online service is unavailable. */
     protected abstract String offlineAnswer();
 
     /** Ask ILMU, fall back to a local answer if needed, and log what the user sees. */
@@ -21,6 +23,8 @@ public abstract class AIFeature {
         String prompt = buildPrompt();
         String source;
         String answer;
+        // Keep service messages separate from the text a student may share.
+        String notice = "";
         try {
             answer = ai.ask(prompt);
             source = "ILMU online";
@@ -29,11 +33,18 @@ public abstract class AIFeature {
             if (prompt.isEmpty()) {
                 source = "Local inventory check";
             }
-            answer = error.getMessage() + "\n\n" + offlineAnswer();
+            notice = error.getMessage() + "\n\n";
+            answer = offlineAnswer();
         }
-        String shown = source + " | " + featureName() + "\n" + answer;
+        answer = finishAnswer(answer);
+        String shown = source + " | " + featureName() + "\n" + notice + answer;
         saveLog(shown);
         return shown;
+    }
+
+    /** Most answers are ready to show. The sharing feature also saves its finished draft. */
+    protected String finishAnswer(String answer) throws IOException {
+        return answer;
     }
 
     /** Append the full displayed response, including its feature and source. */
