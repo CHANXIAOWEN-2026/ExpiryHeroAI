@@ -88,7 +88,6 @@ The links below open report assets in the team repository. The source ZIP includ
 - [Code excerpts and file examples](报告素材/代码节选与数据示例.md) gives the source lines for the report.
 - [Class diagram](报告素材/UML/ExpiryHeroAI.png) and [PlantUML source](报告素材/UML/ExpiryHeroAI.puml).
 
-- [官方要求与评分对照](官方要求与评分对照.md) maps the published coursework and judging criteria to this project.
 - [要求检查表](要求检查表.md) connects each competition requirement to source and a demonstration.
 - [分工与讲解](分工与讲解.md) explains each member's methods and includes viva practice questions.
 - [Yj 的 feature-ai 交接](Yj_AI分支交接.md) lists the AI files, shared interfaces and selective Git steps.
