@@ -7,11 +7,9 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 
 /** Module owner: Erica. A shelf has up to 100 lots, stored in the first itemCount slots. */
-public class InventoryManager {
+public final class InventoryManager {
     public static final String FILE_NAME = "groceries.txt";
     private GroceryItem[] items = new GroceryItem[100];
     private int itemCount;
@@ -20,8 +18,7 @@ public class InventoryManager {
     public InventoryManager() {
         try {
             load();
-        }
-        catch (IOException error) {
+        } catch (IOException error) {
             throw new InvalidInputException("Could not load groceries.txt: " + error.getMessage());
         }
     }
@@ -57,43 +54,20 @@ public class InventoryManager {
             }
             items[itemCount] = item;
             itemCount++;
-        }
-        catch (IllegalArgumentException | InvalidInputException error) {
+        } catch (NumberFormatException error) {
+            throw new IOException("A grocery ID, quantity or price is not a number.", error);
+        } catch (InvalidInputException error) {
             throw new IOException("Invalid grocery: " + error.getMessage(), error);
         }
     }
 
-    /** Finish the new text file before replacing the current one. */
-    private void saveChange(int index, GroceryItem replacement) throws IOException {
-        File stock = new File(FILE_NAME);
-        File draft = File.createTempFile("groceries-", ".tmp", new File("."));
-        try {
-            writeRows(draft, index, replacement);
-            Files.move(draft.toPath(), stock.toPath(), StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE);
-        }
-        finally {
-            Files.deleteIfExists(draft.toPath());
-        }
-    }
-
-    /** Copy the shelf with one changed row. A null replacement means remove that row. */
-    private void writeRows(File file, int index, GroceryItem replacement) throws IOException {
-        int rowCount = itemCount;
-        if (index == itemCount) {
-            rowCount++;
-        }
+    /** Rewrite the current grocery file, one occupied array slot per line. */
+    private void saveAll() throws IOException {
         try (BufferedWriter output = new BufferedWriter(
-                new FileWriter(file, StandardCharsets.UTF_8))) {
-            for (int i = 0; i < rowCount; i++) {
-                GroceryItem row = items[i];
-                if (i == index) {
-                    row = replacement;
-                }
-                if (row != null) {
-                    output.write(row.stockRow());
-                    output.newLine();
-                }
+                new FileWriter(FILE_NAME, StandardCharsets.UTF_8))) {
+            for (int i = 0; i < itemCount; i++) {
+                output.write(items[i].stockRow());
+                output.newLine();
             }
         }
     }
@@ -129,6 +103,7 @@ public class InventoryManager {
         return -1;
     }
 
+    /** Look for the active lot with this ID. */
     public GroceryItem findItem(int id) {
         return getItem(indexOf(id));
     }
@@ -141,61 +116,75 @@ public class InventoryManager {
         return index;
     }
 
-    /** Scan for the first free slot. Save successfully before placing the item in it. */
+    /** Add a lot at the end of the shelf and report whether it was saved. */
     public boolean addItem(GroceryItem item) {
-        if (item == null || findItem(item.getId()) != null) {
+        if (item == null || itemCount == items.length || findItem(item.getId()) != null) {
             return false;
         }
-        for (int i = 0; i < items.length; i++) {
-            if (items[i] == null) {
-                try {
-                    saveChange(i, item);
-                }
-                catch (IOException error) {
-                    throw new InvalidInputException("Could not save groceries.txt: "
-                            + error.getMessage());
-                }
-                items[i] = item;
-                itemCount++;
-                return true;
-            }
+        items[itemCount] = item;
+        itemCount++;
+        try {
+            saveAll();
+            return true;
+        } catch (IOException error) {
+            itemCount--;
+            items[itemCount] = null;
+            return false;
         }
-        return false;
     }
 
+    /** Replace the lot with the same ID and write the edited shelf. */
     public void editItem(GroceryItem item) throws IOException {
         if (item == null) {
             throw new InvalidInputException("Select a lot to edit.");
         }
         int index = requiredIndex(item.getId());
-        saveChange(index, item);
+        GroceryItem previous = items[index];
         items[index] = item;
+        try {
+            saveAll();
+        } catch (IOException error) {
+            items[index] = previous;
+            throw error;
+        }
     }
 
-    /** Remove the saved row, then shift the later entries one position to the left. */
+    /** Close the gap left by the deleted lot before saving the shelf. */
     public void deleteItem(int id) throws IOException {
         int index = requiredIndex(id);
-        saveChange(index, null);
+        GroceryItem previous = items[index];
         for (int i = index; i < itemCount - 1; i++) {
             items[i] = items[i + 1];
         }
         itemCount--;
         items[itemCount] = null;
+        try {
+            saveAll();
+        } catch (IOException error) {
+            for (int i = itemCount; i > index; i--) {
+                items[i] = items[i - 1];
+            }
+            items[index] = previous;
+            itemCount++;
+            throw error;
+        }
     }
 
-    /** Deduct used or discarded units. WasteTracker writes the separate activity log. */
+    /** Deduct a quantity in place, or remove the lot when no units remain. */
     public void record(int id, int units, boolean wasted) throws IOException {
-        int index = requiredIndex(id);
-        GroceryItem item = items[index];
+        GroceryItem item = items[requiredIndex(id)];
         item.checkMovement(units, wasted, DateHelper.today());
-        int remaining = item.getQuantity() - units;
-        if (remaining == 0) {
+        int previous = item.getQuantity();
+        if (units == previous) {
             deleteItem(id);
+            return;
         }
-        else {
-            GroceryItem updated = makeItem(item.getType(), id, item.getName(),
-                    item.getCategory(), remaining, item.getExpiryDate(), item.getPrice());
-            editItem(updated);
+        item.setQuantity(previous - units);
+        try {
+            saveAll();
+        } catch (IOException error) {
+            item.setQuantity(previous);
+            throw error;
         }
     }
 
@@ -219,15 +208,18 @@ public class InventoryManager {
         return sorted;
     }
 
+    /** Create the food subtype selected in the menu or form. */
     public static GroceryItem makeItem(String type, int id, String name, String category,
             int quantity, String expiry, double price) {
         return GroceryItem.fromType(type, id, name, category, quantity, expiry, price);
     }
 
+    /** Check whether the selected lot contains the search text. */
     public boolean matches(GroceryItem item, String search) {
         return item != null && item.matches(search);
     }
 
+    /** Build the console inventory in printed-date order. */
     public String list(String search) {
         if (itemCount == 0) {
             return "Your grocery inventory is empty.";

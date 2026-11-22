@@ -6,7 +6,6 @@ import java.io.File;
 import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
-import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
@@ -19,6 +18,7 @@ public class WasteTracker {
     private double usedRM;
     private double wastedRM;
 
+    /** Use the same kitchen inventory as the menu. */
     public WasteTracker(InventoryManager inventory) {
         this.inventory = inventory;
     }
@@ -30,36 +30,20 @@ public class WasteTracker {
             throw new InvalidInputException("Choose an existing lot ID.");
         }
         String date = DateHelper.today();
-        item.checkMovement(quantity, discarded, date);
+        inventory.record(itemId, quantity, discarded);
         String action = "USED";
         if (discarded) {
             action = "WASTED";
         }
         String row = date + "|" + itemId + "|" + item.getName() + "|" + action
                 + "|" + quantity + "|" + item.getPrice();
-        saveMovement(itemId, quantity, discarded, row);
-    }
-
-    /** Remember the old end so a failed inventory save can undo this one appended line. */
-    private void saveMovement(int itemId, int quantity, boolean discarded, String row)
-            throws IOException {
-        try (RandomAccessFile log = new RandomAccessFile(LOG_FILE, "rw")) {
-            long oldEnd = log.length();
-            try {
-                if (oldEnd > 0) {
-                    log.seek(oldEnd - 1);
-                    // A manually entered last row may still need its line break.
-                    if (log.readByte() != '\n') {
-                        log.writeByte('\n');
-                    }
-                }
-                log.write((row + "\n").getBytes(StandardCharsets.UTF_8));
-                inventory.record(itemId, quantity, discarded);
-            }
-            catch (IOException | InvalidInputException writeError) {
-                log.setLength(oldEnd);
-                throw writeError;
-            }
+        try (BufferedWriter writer = new BufferedWriter(
+                new FileWriter(LOG_FILE, StandardCharsets.UTF_8, true))) {
+            writer.write(row);
+            writer.newLine();
+        } catch (IOException error) {
+            throw new IOException("Stock already updated. Could not write waste_log.txt: "
+                    + error.getMessage(), error);
         }
     }
 
@@ -101,11 +85,9 @@ public class WasteTracker {
                 throw new IOException("Check the quantity and price in waste_log.txt.");
             }
             addToTotals(fields[3], quantity, price);
-        }
-        catch (NumberFormatException invalidNumber) {
+        } catch (NumberFormatException invalidNumber) {
             throw new IOException("Check the quantity and price in waste_log.txt.");
-        }
-        catch (InvalidInputException invalidDate) {
+        } catch (InvalidInputException invalidDate) {
             throw new IOException("Check the date in waste_log.txt.");
         }
     }
@@ -115,12 +97,10 @@ public class WasteTracker {
         if (action.equals("USED")) {
             usedUnits += quantity;
             usedRM += quantity * price;
-        }
-        else if (action.equals("WASTED")) {
+        } else if (action.equals("WASTED")) {
             wastedUnits += quantity;
             wastedRM += quantity * price;
-        }
-        else {
+        } else {
             throw new IOException("A waste_log.txt action must be USED or WASTED.");
         }
     }
@@ -154,6 +134,7 @@ public class WasteTracker {
         return usedRM;
     }
 
+    /** Return the wasted value from the most recent report. */
     public double weeklyWasted() {
         return wastedRM;
     }

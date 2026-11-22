@@ -6,7 +6,7 @@ Yj 的模块提供两个功能。菜单 **9 · AI recipe** 根据库存推荐菜
 
 | 仓库相对路径 | 负责内容 |
 | --- | --- |
-| `ExpiryHeroAI/src/expiryhero/AIHelper.java` | 唯一公开业务方法 `String ask(String prompt) throws AIServiceException`。从 `config.txt` 读取密钥和模型，使用 `HttpURLConnection` 发送 POST，用 `indexOf`、`substring` 和字符扫描读取回复。 |
+| `ExpiryHeroAI/src/expiryhero/AIHelper.java` | 唯一公开业务方法 `String ask(String prompt) throws AIServiceException`。读取密钥和模型，向固定 ILMU 地址发送 POST。回复中的中文可以直接用 UTF-8 传来，也可以用四位十六进制转义传来。 |
 | `ExpiryHeroAI/src/expiryhero/AIServiceException.java` | 表示配置缺失、网络超时、HTTP 失败或回复无法读取。调用端捕获这一异常，然后生成本地建议。 |
 | `ExpiryHeroAI/src/expiryhero/AIFeature.java` | 抽象父类。普通方法 `run()` 调用子类的 `buildPrompt()`，尝试在线请求，失败时调用子类的 `offlineAnswer()`，最后用子类的 `featureName()` 标注功能并写日志。 |
 | `ExpiryHeroAI/src/expiryhero/RecipeFeature.java` | 用 `new RecipeFeature(inventory)` 创建，负责按类型提醒期筛选库存、构造菜谱提示和本地菜式。 |
@@ -19,6 +19,7 @@ Yj 的模块提供两个功能。菜单 **9 · AI recipe** 根据库存推荐菜
 - 菜谱依赖 `InventoryManager.sortedItems()`、`getItemCount()` 以及 `GroceryItem.getName()`、`getQuantity()`、`getDaysUntilExpiry()`、`getWarningDays()`。程序按日期从近到远取最多三批，数量须大于零，剩余天数须在 0 至该类型提醒天数之间，两个边界均包含。每批的提醒天数取自对象，当前 Fresh 为 2 天、Packaged 为 3 天、Frozen 为 7 天。
 - 浪费建议先调用 `WasteTracker.weeklyReport()` 从 `waste_log.txt` 统计最近七天。可联网时把本次报告传给 ILMU，离线时从同次统计的 `weeklyUsed()` 和 `weeklyWasted()` 取 RM 金额，据此给出购买、用餐及下周比较三条建议。
 - 两个功能都先构造提示，再调用 `AIHelper.ask(prompt)`。它先读密钥，缺密钥就返回指定的离线原因。有密钥但提示为空时，返回 `No ingredients to send to ILMU.`。这两种情况都在建立 HTTP 连接之前结束。父类捕获异常并生成本地回答。
+- `readContent()` 用 `indexOf` 找到回复的 `content` 字段，用 `substring` 从冒号后取值，再逐个字符读到结束引号。`readUnicode()` 核对四个十六进制数字，再用 `Integer.parseInt(digits, 16)` 转成一个 Java `char`。`\u83DC` 得到“菜”。遇到 `\uD83E\uDD66` 时，程序依次追加两个 `char`，屏幕就会显示 🥦。数字不合法或转义截断时，程序显示回复无法读取并给出本地建议。
 - 两个功能把时间、来源、功能名和完整回答追加到 `ai_log.txt` 后才返回。空提示标为 `Local inventory check`，其他离线结果标为 `Offline rules`，可读的在线回复标为 `ILMU online`。若日志写入失败，界面会收到 `IOException`。
 
 ## 评审机配置
@@ -35,13 +36,13 @@ Yj 的模块提供两个功能。菜单 **9 · AI recipe** 根据库存推荐菜
 $sourceDir = (Resolve-Path '.\ExpiryHeroAI\src').Path
 $classDir = Join-Path $env:TEMP ("expiryhero-classes-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $classDir | Out-Null
-javac --release 17 -encoding UTF-8 -sourcepath $sourceDir -d $classDir "$sourceDir\expiryhero\RecipeFeature.java" "$sourceDir\expiryhero\WasteAdviceFeature.java"
+javac --release 17 -Xlint:all -Werror -encoding UTF-8 -sourcepath $sourceDir -d $classDir "$sourceDir\expiryhero\RecipeFeature.java" "$sourceDir\expiryhero\WasteAdviceFeature.java"
 ```
 
 **按真实菜单验证。** 可在 NetBeans 中 Run Project。也可在同一个 PowerShell 窗口运行下列命令，让编译好的控制台在新的空测试厨房启动，便于重做相同案例。需要库存、浪费和菜单模块已整合到当前工作副本。
 
 ```powershell
-javac --release 17 -encoding UTF-8 -sourcepath $sourceDir -d $classDir "$sourceDir\expiryhero\ConsoleApp.java"
+javac --release 17 -Xlint:all -Werror -encoding UTF-8 -sourcepath $sourceDir -d $classDir "$sourceDir\expiryhero\ConsoleApp.java"
 $kitchenDir = Join-Path $env:TEMP ("expiryhero-kitchen-" + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $kitchenDir | Out-Null
 Push-Location $kitchenDir
@@ -49,17 +50,19 @@ try { java -cp $classDir expiryhero.ConsoleApp }
 finally { Pop-Location }
 ```
 
+**两分钟示范。** 在全新的空测试厨房依次输入 `15`、`2`、`9`、`10`、`0`。图形界面可以在 Dashboard 点击 **Load demo kitchen**，再点击相应的 AI 按钮。第 15 项会写入五批食材和两笔示范记录。Spinach 昨天到期，Tofu 和 Bread 分别在一天、两天后到期，Peas 和 Rice 分别还有八天、十天。没有密钥时，菜单 9 推荐先用 Tofu，列出 Tofu 和 Bread；菜单 10 根据已食用的一份豆腐 RM 3.50 和已丢弃的一份菠菜 RM 1.50 给出三条建议。以下手动案例从另一份空测试厨房开始。
+
 | 检查点 | 在空测试厨房的操作 | 预期结果 |
 | --- | --- | --- |
 | 空库存 | 在没有配置文件的空测试厨房直接选 9。再用含非空演示值的 `API_KEY` 在同一空厨房重试，之后移走演示配置。 | 两次均显示 `Local inventory check` 和没有合格食材的说明。首次显示 `AI is offline (no API key in config.txt). Showing a local suggestion instead.`，第二次显示 `No ingredients to send to ILMU.`。两次均无 HTTP 请求。 |
 | 日期边界 | 选 1 添加两批：`Eggs`，Packaged，3 件，今天，RM 1.15/件；`Bread`，Fresh，2 件，今天之后第 2 天，RM 2.45/件。再添加一批昨天到期的食材和一批今天之后第 3 天到期的 Fresh 食材。 | 选 9 时只有 Eggs 和 Bread 进入建议。今天及 Fresh 的第 2 天均能入选。 |
 | 无密钥回退 | 保持测试厨房中没有 `config.txt`，选 9。把空模板复制为 `config.txt` 后再选一次 9。 | 两次均显示 `AI is offline (no API key in config.txt). Showing a local suggestion instead.`、`Offline rules` 来源、Egg toast 做法和两批食材。 |
 | 只有一批合格食材 | 在单独的空测试厨房只添加在提醒期内的 Bread，保持离线并选 9。 | 输出 `Toast fingers`。换成仅有的 Firm tofu 或 Kangkung，分别得到 `Pan-warmed tofu` 或 `Simple cooked greens`。 |
-| 浪费建议及账本依据 | 选 6 记录食用 1 件 Eggs，再选 7 记录丢弃 1 件 Bread，选 10。 | 输出 `Offline rules | Waste advice`，显示 RM 1.15 已使用、RM 2.45 已丢弃，以及三条建议。在预计未来支出的场景中不会把这两项金额当成已经省下的钱。 |
+| 浪费建议及账本依据 | 选 6 记录食用 1 件 Eggs，再选 7 记录丢弃 1 件 Bread，选 10。 | 输出来源为 `Offline rules`，功能名为 `Waste advice`，显示 RM 1.15 已使用、RM 2.45 已丢弃，以及三条建议。 |
 | 对照日志 | 选 0 退出。若使用上述临时目录命令，在原 PowerShell 执行 `Get-Content -Encoding UTF8 (Join-Path $kitchenDir 'ai_log.txt')`。 | 刚才的库存检查、离线菜谱和离线建议均有时间及功能名，正文与界面一致。 |
 | 真实在线模式 | 在同一测试厨房放入含有效密钥的 `config.txt`，再次从该目录启动，分别选 9 和 10。 | HTTP 200 且回答可读时，显示并记录 `ILMU online`；服务拒绝请求或超时时，显示原因并返回本地方案。真实模型的具体措辞会变化。 |
 
-第二轮开发时另以假密钥和本机回环 HTTP 服务验证了成功回复、UTF-8 中文、转义引号、换行、HTTP 401、不可读回复及 15 秒读取超时。已通过两个父类引用分别调用子类、检查实际周报金额，并验证日志写入失败时不会把结果当作成功返回。真实 ILMU 账号的在线效果仍需在评审用配置上验证。
+本机回环 HTTP 服务使用测试密钥验证了原始中文、四位十六进制转义、emoji、引号、反斜杠和换行。错误回复包括转义截断、无效数字、未知转义和缺右引号。服务返回 HTTP 401、回复内容为空和等待 15 秒超时的情况也已测试。两条菜单的离线建议及其日志用实际库存与账本核对。真实 ILMU 账号仍需用团队密钥验证。
 
 ## 在 feature-ai 上选择性暂存
 

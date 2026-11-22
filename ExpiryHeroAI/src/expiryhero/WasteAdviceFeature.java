@@ -7,10 +7,12 @@ import java.util.Locale;
 public class WasteAdviceFeature extends AIFeature {
     private final WasteTracker waste;
 
+    /** Use the kitchen's waste tracker to read the current weekly totals. */
     public WasteAdviceFeature(WasteTracker waste) {
         this.waste = waste;
     }
 
+    /** Label waste advice in the display and log. */
     @Override
     public String featureName() {
         return "Waste advice";
@@ -40,8 +42,7 @@ public class WasteAdviceFeature extends AIFeature {
         String shopping = "Keep buying portions you can finish.";
         if (wasted > used) {
             shopping = "Try a smaller pack on the next shopping trip.";
-        }
-        else if (wasted > 0) {
+        } else if (wasted > 0) {
             shopping = "Check existing quantities before buying another pack.";
         }
         String cooking = "Plan the next meal around the earliest in-date item in your kitchen.";

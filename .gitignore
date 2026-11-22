@@ -27,8 +27,6 @@ replay_pid*
 
 # Generated output and local course records
 /ExpiryHeroAI/dist/
-/ExpiryHeroAI/build-course/
-/ExpiryHeroAI/dist-course/
 /release/
 config.txt
 groceries.txt

@@ -89,17 +89,23 @@ public class LearningChallenge {
         saveResult(correct);
         waitingForAnswer = false;
 
+        GroceryItem correctLot = firstToUse;
+        String feedback;
         if (correct) {
-            return "Correct. " + selected.getName() + " has the earliest eligible date ("
-                    + selected.getExpiryDate() + "). Tied dates also count.\n" + score();
+            correctLot = selected;
+            feedback = "Correct. " + selected.getName() + " has the earliest eligible date ("
+                    + selected.getExpiryDate() + "). Tied dates also count.";
+        } else {
+            String reason = " is dated later.";
+            if (selected.getDaysUntilExpiry() < 0) {
+                reason = " is past its printed date.";
+            }
+            feedback = "Try again next round. " + selected.getName() + reason + " Use "
+                    + firstToUse.getName() + " first (" + firstToUse.getExpiryDate() + ").";
         }
-        String reason = " is dated later.";
-        if (selected.getDaysUntilExpiry() < 0) {
-            reason = " is past its printed date.";
-        }
-        return "Try again next round. " + selected.getName() + " (" + selected.getExpiryDate()
-                + ")" + reason + " Use " + firstToUse.getName() + " first ("
-                + firstToUse.getExpiryDate() + ").\n" + score();
+        // Polymorphism: each food type supplies its own storage tip through the same method.
+        return feedback + "\nStorage tip (" + correctLot.getType() + "): "
+                + correctLot.getStorageTip() + "\n" + score();
     }
 
     /** Append one mark for a completed answer. Cancelling does not change the score. */
@@ -109,8 +115,7 @@ public class LearningChallenge {
                 new FileWriter(file, StandardCharsets.UTF_8, true))) {
             if (correct) {
                 writer.write("1");
-            }
-            else {
+            } else {
                 writer.write("0");
             }
             writer.newLine();
@@ -129,8 +134,7 @@ public class LearningChallenge {
                 while (row != null) {
                     if (row.equals("1")) {
                         correct++;
-                    }
-                    else if (!row.equals("0")) {
+                    } else if (!row.equals("0")) {
                         throw new IOException("progress.txt must contain 1 or 0 on each line.");
                     }
                     attempts++;

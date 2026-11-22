@@ -8,6 +8,7 @@ import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.SocketTimeoutException;
+import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 
@@ -16,6 +17,7 @@ public class AIHelper {
     private static final String ENDPOINT = "https://api.ilmu.ai/v1/chat/completions";
     private static final String NO_KEY = "AI is offline (no API key in config.txt). "
             + "Showing a local suggestion instead.";
+    private static final String UNREADABLE = "ILMU returned no readable content.";
     private String apiKey;
     private String model;
 
@@ -27,7 +29,7 @@ public class AIHelper {
         }
         HttpURLConnection connection = null;
         try {
-            URL url = new URL(ENDPOINT);
+            URL url = URI.create(ENDPOINT).toURL();
             connection = (HttpURLConnection) url.openConnection();
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(15000);
@@ -41,14 +43,11 @@ public class AIHelper {
                 throw new AIServiceException("ILMU returned HTTP " + status + ".");
             }
             return readContent(readBody(connection));
-        }
-        catch (SocketTimeoutException error) {
+        } catch (SocketTimeoutException error) {
             throw new AIServiceException("ILMU timed out.");
-        }
-        catch (IOException error) {
+        } catch (IOException error) {
             throw new AIServiceException("Cannot reach ILMU.");
-        }
-        finally {
+        } finally {
             if (connection != null) {
                 connection.disconnect();
             }
@@ -80,8 +79,7 @@ public class AIHelper {
                 }
                 line = in.readLine();
             }
-        }
-        catch (IOException error) {
+        } catch (IOException error) {
             throw new AIServiceException("Cannot read config.txt.");
         }
         if (apiKey.isEmpty()) {
@@ -125,36 +123,72 @@ public class AIHelper {
         int field = json.indexOf("\"content\"");
         int colon = json.indexOf(':', field);
         if (field < 0 || colon < 0) {
-            throw new AIServiceException("ILMU returned no readable content.");
+            throw new AIServiceException(UNREADABLE);
         }
         String value = json.substring(colon + 1).trim();
         if (!value.startsWith("\"")) {
-            throw new AIServiceException("ILMU returned no readable content.");
+            throw new AIServiceException(UNREADABLE);
         }
         String answer = "";
         for (int i = 1; i < value.length(); i++) {
             char letter = value.charAt(i);
             if (letter == '"') {
                 if (!answer.trim().isEmpty()) {
-                    return answer.trim();
+                    return answer;
                 }
                 break;
             }
-            if (letter == '\\' && i + 1 < value.length()) {
+            if (letter == '\\') {
                 i++;
+                if (i == value.length()) {
+                    break;
+                }
                 letter = value.charAt(i);
-                if (letter == 'n') {
-                    letter = '\n';
-                }
-                else if (letter == 'r') {
-                    letter = '\r';
-                }
-                else if (letter == 't') {
-                    letter = '\t';
+                if (letter == 'u') {
+                    letter = readUnicode(value, i + 1);
+                    i += 4;
+                } else {
+                    letter = readEscape(letter);
                 }
             }
             answer += letter;
         }
-        throw new AIServiceException("ILMU returned no readable content.");
+        throw new AIServiceException(UNREADABLE);
+    }
+
+    /** Convert four hexadecimal digits into one Java char. */
+    private char readUnicode(String value, int start) throws AIServiceException {
+        if (start + 4 > value.length()) {
+            throw new AIServiceException(UNREADABLE);
+        }
+        String digits = value.substring(start, start + 4);
+        for (int i = 0; i < digits.length(); i++) {
+            if ("0123456789abcdefABCDEF".indexOf(digits.charAt(i)) < 0) {
+                throw new AIServiceException(UNREADABLE);
+            }
+        }
+        return (char) Integer.parseInt(digits, 16);
+    }
+
+    /** Decode the single-letter escapes allowed inside a JSON string. */
+    private char readEscape(char letter) throws AIServiceException {
+        switch (letter) {
+            case 'n':
+                return '\n';
+            case 'r':
+                return '\r';
+            case 't':
+                return '\t';
+            case 'b':
+                return '\b';
+            case 'f':
+                return '\f';
+            case '"':
+            case '\\':
+            case '/':
+                return letter;
+            default:
+                throw new AIServiceException(UNREADABLE);
+        }
     }
 }

@@ -1,18 +1,21 @@
 # ExpiryHero AI · WIX1002 course version
 
-A student manages one kitchen, learns which grocery lot to use first, and sees how much food was eaten or discarded. The inventory challenge supports the registered **Student Learning & Education** track. The weekly report connects students' food decisions with **SDG 12, Responsible Consumption and Production**. [Competition](https://hackathon.ilmu.ai/competitions/3)
+The only user role is **student**. Each student manages one kitchen, learns which grocery lot to use first, and sees how much food was eaten or discarded. The inventory challenge supports the registered **Student Learning & Education** track. The weekly report connects students' food decisions with **SDG 12, Responsible Consumption and Production**. [Competition](https://hackathon.ilmu.ai/competitions/3)
 
 ## Run the client
 
-1. In NetBeans, open the inner **ExpiryHeroAI** folder containing `build.xml` and `nbproject`. Use JDK 17 or newer. If switching from the earlier course build, use **Clean and Build** once.
+1. In NetBeans, open the inner **ExpiryHeroAI** folder containing `build.xml` and `nbproject`. Select **JDK 17** as the project's Java Platform. The IDE itself may run on a newer JDK. If switching from the earlier course build, use **Clean and Build** once.
 2. Press **F6** for the Scanner menu. Enter **14** for About, **11** for the challenge, or **0** to exit.
 3. Enter **13** to open the Swing window with the current kitchen. Its Inventory tab operates on the same lots. Its Dashboard shows reports, AI suggestions and learning progress. Close the window and run again to return to the console.
 
-Clean and Build produces `dist-course/ExpiryHeroAI.jar` in the inner folder. It can also be run using `java -jar path/to/ExpiryHeroAI.jar`. The working directory determines where the kitchen files live. In NetBeans this is normally the inner project folder. Use a separate empty folder for a fresh demonstration and run one copy per kitchen.
+NetBeans uses the standard build/ directory. Clean and Build produces `dist/ExpiryHeroAI.jar` in the inner folder. It can also be run using `java -jar path/to/ExpiryHeroAI.jar`. The working directory determines where the kitchen files live. In NetBeans this is normally the inner project folder. Use a separate empty folder for a fresh demonstration and run one copy per kitchen.
 
 ## A short classroom demonstration
 
-Add two units of fresh Tofu at RM 3.50 each, dated today. Add one packaged Bread with a later date. Start a challenge and explain which printed date comes first. Request a recipe. Record one tofu as eaten and one as discarded. Display the stock, export the weekly report, then restart. The bread is still on the shelf, the tofu has two movement rows, and the report shows **RM 3.50 used, RM 3.50 wasted and a 50.00% waste rate**. The learning score survives too.
+1. With an empty inventory, choose **15 Load demo kitchen** or the Dashboard button of the same name. The app adds five lots dated relative to today: Spinach (yesterday), Tofu (tomorrow), Bread (in two days), Peas (in eight days) and Rice (in ten days). The menu now shows **Kitchen: 5 lots | 2 expiring soon | 1 past date**. An occupied inventory refuses the demo.
+2. Choose **8** to export the weekly report. In a fresh working folder, the demo has used one tofu at RM 3.50 and discarded one spinach at RM 1.50. Waste is **50.00% by units** and **30.00% by value**. If the folder has earlier movements, the weekly report includes those too.
+3. Choose **11** and compare the dates. Tofu is the correct choice. The feedback includes **Storage tip (Fresh)** and the saved score. A wrong answer also shows the correct lot's storage tip. Choose **9** for a recipe or **10** for three waste suggestions.
+4. Choose **13** to use, edit or discard a lot in the GUI. Restart to see the saved quantities and quiz score.
 
 - One lot uses whole units and one purchase price per unit. Editing or deleting a mistaken entry is a correction. Recording use or waste logs the actual quantity.
 - Today counts as zero days left. Fresh food warns at two days, packaged at three and frozen at seven. Past-date lots stay visible and can be discarded. Recipes and the use action require an in-date lot. The student also checks its condition and the package's storage instructions.
@@ -25,7 +28,7 @@ All files use UTF-8. Dates are strings in `YYYY-MM-DD` format. The two tables on
 | File | What a row contains | When it changes |
 | --- | --- | --- |
 | `groceries.txt` | `id\|type\|name\|category\|quantity\|expiryDate\|price` | Each successful stock change rewrites the current inventory. Lots with zero units disappear. Startup reads one active lot per row. |
-| `waste_log.txt` | `date\|id\|name\|USED or WASTED\|quantity\|price` | Eating and discarding append a movement with the unit price at that time. The weekly report reads only this file. |
+| `waste_log.txt` | `date\|id\|name\|USED or WASTED\|quantity\|price` | After the stock update, eating and discarding append a movement with the unit price at that time. The weekly report reads only this file. |
 | `progress.txt` | A single `1` for a correct answer or `0` for an incorrect one | Each completed challenge appends one mark. The score counts marks on disk. |
 | `ai_log.txt` | Local timestamp in square brackets, then source, feature name and the complete answer; a blank line ends the entry | Both AI features save the text before the screen displays it, including offline replies. |
 | `report.txt` | Report ending date, used and discarded units and RM, followed by waste rates by units and by value | Menu 8 or the GUI Export report button overwrites the previous export. |
@@ -44,8 +47,6 @@ A **movement** looks like this:
 ```
 
 The next ID is the highest **current** ID plus one, or 1 on an empty shelf. A former ID can be reused. Each movement keeps its own name and original price so reuse or editing cannot change an old report. The file preserves the entered numeric price, and the screen formats RM to two decimal places.
-
-**Using data from the first course version (`541008b`).** That version stored action rows in `groceries.txt`. Keep a copy of its whole kitchen and use a new folder for this version. To carry over an old kitchen manually, use the previous version's menu 2 to read the final stock and enter the seven fields per remaining lot in the new inventory file. In the old file, a U or W row stored the action, date, ID, name, quantity and price. Copy those movements to the new log in the order shown above, spelling the action USED or WASTED. The existing progress and AI logs keep their formats.
 
 ## Configure ILMU for judging
 

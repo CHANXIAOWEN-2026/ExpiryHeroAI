@@ -70,20 +70,21 @@ public class GroceryItem {
         return price;
     }
 
-    public void setQuantity(int quantity) {
+    /** Set the number of units remaining in an active lot. */
+    public final void setQuantity(int quantity) {
         if (quantity < 1) {
             throw new InvalidInputException("Quantity must be at least 1.");
         }
         this.quantity = quantity;
     }
 
-    public long getDaysUntilExpiry() {
+    public int getDaysUntilExpiry() {
         return DateHelper.daysLeft(expiryDate);
     }
 
     /** Today is day zero. The actual food type supplies its own warning period. */
     public String getExpiryStatus() {
-        long days = getDaysUntilExpiry();
+        int days = getDaysUntilExpiry();
         if (days < 0) {
             return "Past Date";
         }
@@ -135,6 +136,7 @@ public class GroceryItem {
                 + quantity + "|" + expiryDate + "|" + Double.toString(price);
     }
 
+    /** Display the unit price with two decimal places for ringgit. */
     public String priceText() {
         return String.format(Locale.ROOT, "%.2f", price);
     }

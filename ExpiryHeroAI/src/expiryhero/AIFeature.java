@@ -11,11 +11,12 @@ import java.util.Date;
 public abstract class AIFeature {
     private final AIHelper ai = new AIHelper();
 
+    /** Name this feature in the display and log. */
     public abstract String featureName();
     protected abstract String buildPrompt() throws IOException;
     protected abstract String offlineAnswer();
 
-    /** An empty prompt means there is no eligible input to send to ILMU. */
+    /** Ask ILMU, fall back to a local answer if needed, and log what the user sees. */
     public String run() throws IOException {
         String prompt = buildPrompt();
         String source;
@@ -23,8 +24,7 @@ public abstract class AIFeature {
         try {
             answer = ai.ask(prompt);
             source = "ILMU online";
-        }
-        catch (AIServiceException error) {
+        } catch (AIServiceException error) {
             source = "Offline rules";
             if (prompt.isEmpty()) {
                 source = "Local inventory check";

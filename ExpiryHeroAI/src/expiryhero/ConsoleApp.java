@@ -4,12 +4,13 @@ import java.io.IOException;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 
-/** xw: the Scanner menu and the Swing window share one kitchen. */
+/** Module owner: xw. The Scanner menu and the Swing window share one kitchen. */
 public class ConsoleApp {
     private final Scanner input;
     private final ExpiryHeroAI app;
     private boolean running = true;
 
+    /** Keep the keyboard and the kitchen supplied at startup. */
     private ConsoleApp(Scanner input, ExpiryHeroAI app) {
         this.input = input;
         this.app = app;
@@ -22,14 +23,11 @@ public class ConsoleApp {
             ExpiryHeroAI kitchen = new ExpiryHeroAI();
             ConsoleApp console = new ConsoleApp(keyboard, kitchen);
             console.runMenu();
-        }
-        catch (InvalidInputException error) {
+        } catch (InvalidInputException error) {
             System.out.println("Check the saved kitchen data: " + error.getMessage());
-        }
-        catch (NoSuchElementException endOfInput) {
+        } catch (NoSuchElementException endOfInput) {
             System.out.println("Input closed. Completed actions have been saved.");
-        }
-        finally {
+        } finally {
             keyboard.close();
         }
     }
@@ -43,15 +41,12 @@ public class ConsoleApp {
                 int choice = integer(read("Choose an option"));
                 if (choice >= 1 && choice <= 5) {
                     inventoryAction(choice);
-                }
-                else {
+                } else {
                     otherAction(choice);
                 }
-            }
-            catch (InvalidInputException error) {
+            } catch (InvalidInputException error) {
                 System.out.println("Check your input: " + error.getMessage());
-            }
-            catch (IOException error) {
+            } catch (IOException error) {
                 System.out.println("File error: " + error.getMessage());
             }
         }
@@ -59,11 +54,29 @@ public class ConsoleApp {
 
     /** Menu numbers correspond to the cases in inventoryAction and otherAction. */
     private void printMenu() {
-        System.out.println("\n1 Add lot         2 View by expiry     3 Search        4 Edit lot");
+        System.out.println();
+        System.out.println(kitchenSummary(app.inventory));
+        System.out.println("1 Add lot         2 View by expiry     3 Search        4 Edit lot");
         System.out.println("5 Delete lot      6 Record eaten       7 Record discarded");
         System.out.println("8 Weekly report   9 AI recipe         10 AI waste advice");
         System.out.println("11 Challenge     12 Learning score    13 Open GUI     14 About");
-        System.out.println("0 Exit");
+        System.out.println("15 Load demo kitchen                   0 Exit");
+    }
+
+    /** Count date statuses across all lots for both the text menu and the dashboard. */
+    static String kitchenSummary(InventoryManager inventory) {
+        int lots = inventory.getItemCount();
+        int soon = 0;
+        int past = 0;
+        for (int i = 0; i < lots; i++) {
+            String status = inventory.getItem(i).getExpiryStatus();
+            if (status.equals("Expiring Soon")) {
+                soon++;
+            } else if (status.equals("Past Date")) {
+                past++;
+            }
+        }
+        return "Kitchen: " + lots + " lots | " + soon + " expiring soon | " + past + " past date";
     }
 
     /** Choices 1 to 5 add, list, search, change or remove an inventory lot. */
@@ -72,7 +85,8 @@ public class ConsoleApp {
             case 1:
                 GroceryItem added = enterItem(null);
                 if (!app.inventory.addItem(added)) {
-                    throw new InvalidInputException("Cannot add this lot. Check ID and capacity.");
+                    throw new InvalidInputException("Cannot add lot. Check ID, capacity "
+                            + "and write access to groceries.txt.");
                 }
                 System.out.println("Added lot #" + added.getId());
                 break;
@@ -131,8 +145,11 @@ public class ConsoleApp {
             case 14:
                 System.out.println(about());
                 break;
+            case 15:
+                System.out.println(app.loadDemoKitchen());
+                break;
             default:
-                throw new InvalidInputException("Choose a number from 0 to 14.");
+                throw new InvalidInputException("Choose a number from 0 to 15.");
         }
     }
 
@@ -145,8 +162,7 @@ public class ConsoleApp {
         int id;
         if (old == null) {
             id = app.inventory.nextId();
-        }
-        else {
+        } else {
             id = old.getId();
             values[0] = old.getType();
             values[1] = old.getName();
@@ -193,11 +209,9 @@ public class ConsoleApp {
         if (confirm.equalsIgnoreCase("y")) {
             app.inventory.deleteItem(item.getId());
             System.out.println("Deleted lot #" + item.getId());
-        }
-        else if (confirm.equalsIgnoreCase("n")) {
+        } else if (confirm.equalsIgnoreCase("n")) {
             System.out.println("Delete cancelled.");
-        }
-        else {
+        } else {
             throw new InvalidInputException("Type y or n.");
         }
     }
@@ -210,8 +224,7 @@ public class ConsoleApp {
         app.waste.record(item.getId(), quantity, discarded);
         if (discarded) {
             System.out.println("Recorded " + quantity + " discarded.");
-        }
-        else {
+        } else {
             System.out.println("Recorded " + quantity + " eaten.");
         }
     }
@@ -232,8 +245,7 @@ public class ConsoleApp {
     public static int integer(String text) {
         try {
             return Integer.parseInt(text.trim());
-        }
-        catch (NumberFormatException error) {
+        } catch (NumberFormatException error) {
             throw new InvalidInputException("Enter a whole number.");
         }
     }
@@ -242,8 +254,7 @@ public class ConsoleApp {
     public static double decimal(String text) {
         try {
             return Double.parseDouble(text.trim());
-        }
-        catch (NumberFormatException error) {
+        } catch (NumberFormatException error) {
             throw new InvalidInputException("Enter a price such as 3.50.");
         }
     }
@@ -252,7 +263,8 @@ public class ConsoleApp {
     public static String about() {
         return "ExpiryHero AI | Student Learning & Education\n"
                 + "Practise choosing an eligible lot with the earliest printed date.\n"
-                + "SDG 12: Responsible Consumption and Production. Record eaten and discarded food "
-                + "to learn where a smaller purchase could reduce waste.";
+                + "SDG 12: Responsible Consumption and Production. "
+                + "Record eaten and discarded food to learn where a smaller purchase "
+                + "could reduce waste.";
     }
 }

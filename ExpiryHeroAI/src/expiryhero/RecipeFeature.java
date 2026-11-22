@@ -8,10 +8,12 @@ public class RecipeFeature extends AIFeature {
     private final GroceryItem[] lots = new GroceryItem[3];
     private int count;
 
+    /** Use the inventory that the student already has open. */
     public RecipeFeature(InventoryManager inventory) {
         this.inventory = inventory;
     }
 
+    /** Label recipe results in the display and log. */
     @Override
     public String featureName() {
         return "Recipe";

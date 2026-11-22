@@ -10,7 +10,7 @@ import java.io.IOException;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 
-/** xw: the dashboard and the inventory table use the kitchen passed in by the text menu. */
+/** Module owner: xw. The dashboard and the inventory table use the console's kitchen. */
 public class ExpiryHeroGUI implements ActionListener {
     private final ExpiryHeroAI app;
     private final JFrame frame = new JFrame("ExpiryHero AI");
@@ -27,6 +27,7 @@ public class ExpiryHeroGUI implements ActionListener {
         new ExpiryHeroGUI(app);
     }
 
+    /** Create the two tabs, display the stock and open the window. */
     private ExpiryHeroGUI(ExpiryHeroAI app) {
         this.app = app;
         frame.add(new JLabel("Welcome to ExpiryHero AI!"), BorderLayout.NORTH);
@@ -48,7 +49,7 @@ public class ExpiryHeroGUI implements ActionListener {
         panel.add(totals, BorderLayout.NORTH);
         JPanel actions = new JPanel(new GridLayout(0, 3, 6, 6));
         String[] names = {"Weekly report", "Export report", "About / SDGs", "Meal idea (AI)",
-                "Waste advice (AI)", "Learning progress", "Kitchen challenge"};
+                "Waste advice (AI)", "Learning progress", "Kitchen challenge", "Load demo kitchen"};
         addButtons(actions, names);
         panel.add(actions, BorderLayout.SOUTH);
         output.setEditable(false);
@@ -100,28 +101,18 @@ public class ExpiryHeroGUI implements ActionListener {
         }
     }
 
-    /** Count the full stock for the dashboard, then show matching lots in date order. */
+    /** Show the same totals as the console and list matching lots in date order. */
     private void refresh() {
         rows.setRowCount(0);
         GroceryItem[] stock = app.inventory.sortedItems();
         int lotCount = stock.length;
-        int soon = 0;
-        int past = 0;
         for (int i = 0; i < lotCount; i++) {
             GroceryItem item = stock[i];
-            String state = item.getExpiryStatus();
-            if (state.equals("Expiring Soon")) {
-                soon++;
-            }
-            else if (state.equals("Past Date")) {
-                past++;
-            }
             if (app.inventory.matches(item, search.getText())) {
-                addRow(item, state);
+                addRow(item, item.getExpiryStatus());
             }
         }
-        totals.setText("Kitchen stock    " + lotCount + " lots     |     " + soon
-                + " expiring soon     |     " + past + " past date");
+        totals.setText(ConsoleApp.kitchenSummary(app.inventory));
         status.setText(rows.getRowCount() + " of " + lotCount + " lots shown in Inventory");
     }
 
@@ -153,8 +144,7 @@ public class ExpiryHeroGUI implements ActionListener {
         String[] values = {"", "", "Fresh", "1", DateHelper.today(), "0.00"};
         if (adding) {
             id = app.inventory.nextId();
-        }
-        else {
+        } else {
             id = item.getId();
             values[0] = item.getName();
             values[1] = item.getCategory();
@@ -198,8 +188,7 @@ public class ExpiryHeroGUI implements ActionListener {
             try {
                 saveLot(id, adding, fields);
                 return;
-            }
-            catch (InvalidInputException error) {
+            } catch (InvalidInputException error) {
                 showProblem(error.getMessage());
             }
         }
@@ -217,10 +206,10 @@ public class ExpiryHeroGUI implements ActionListener {
                 quantity, date, price);
         if (adding) {
             if (!app.inventory.addItem(change)) {
-                throw new InvalidInputException("Cannot add this lot. Check capacity and ID.");
+                throw new InvalidInputException("Cannot add lot. Check ID, capacity "
+                        + "and write access to groceries.txt.");
             }
-        }
-        else {
+        } else {
             app.inventory.editItem(change);
         }
         search.setText("");
@@ -239,8 +228,7 @@ public class ExpiryHeroGUI implements ActionListener {
                 return;
             }
             app.inventory.deleteItem(item.getId());
-        }
-        else {
+        } else {
             String prompt = item.getName() + " has " + item.getQuantity() + " units. How many?";
             String input = JOptionPane.showInputDialog(frame, prompt, action,
                     JOptionPane.QUESTION_MESSAGE);
@@ -310,6 +298,11 @@ public class ExpiryHeroGUI implements ActionListener {
             case "About / SDGs":
                 output.setText(ConsoleApp.about());
                 break;
+            case "Load demo kitchen":
+                output.setText(app.loadDemoKitchen());
+                search.setText("");
+                refresh();
+                break;
             default:
                 throw new InvalidInputException("Unknown dashboard action.");
         }
@@ -340,15 +333,13 @@ public class ExpiryHeroGUI implements ActionListener {
         try {
             if (tabs.getSelectedIndex() == 0) {
                 dashboardAction(action);
-            }
-            else {
+            } else {
                 inventoryAction(action);
             }
-        }
-        catch (IOException error) {
+        } catch (IOException error) {
+            refresh();
             showProblem("File error: " + error.getMessage());
-        }
-        catch (InvalidInputException error) {
+        } catch (InvalidInputException error) {
             showProblem(error.getMessage());
         }
     }
