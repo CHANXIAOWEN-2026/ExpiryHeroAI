@@ -1,0 +1,4 @@
+# Make a local copy named config.txt in the directory from which you run the program.
+# Paste your ILMU key after API_KEY= in the local copy.
+API_KEY=
+MODEL=ilmu-mini-v3.3

@@ -24,3 +24,14 @@ hs_err_pid*
 replay_pid*
 /ExpiryHeroAI/nbproject/private/
 /ExpiryHeroAI/build/
+
+# Generated output and local course records
+/ExpiryHeroAI/dist/
+/ExpiryHeroAI/build-course/
+/ExpiryHeroAI/dist-course/
+/release/
+config.txt
+groceries.txt
+ai_log.txt
+progress.txt
+report.txt
