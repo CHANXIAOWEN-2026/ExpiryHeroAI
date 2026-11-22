@@ -34,7 +34,7 @@ public class ConsoleApp {
 
     /** A failed action shows an explanation, then returns to the menu. */
     private void runMenu() {
-        System.out.println("Welcome to ExpiryHero AI | Student Kitchen Lab");
+        System.out.println("Welcome to ExpiryHero AI | Use food in time. Share what you can.");
         while (running) {
             printMenu();
             try {

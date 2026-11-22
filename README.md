@@ -1,4 +1,6 @@
-# ExpiryHero AI · WIX1002 course version
+# ExpiryHero AI
+
+WIX1002 FOP Hackathon · Track 7 · Community & Social Impact
 
 The only user role is **student**. Each student manages one kitchen, learns which grocery lot to use first, and sees how much food was eaten or discarded. The weekly report helps students reduce waste (**SDG 12 · Responsible Consumption and Production**). Students can offer surplus food to roommates or a community group so someone else can use it (**SDG 2 · Zero Hunger**). [Competition](https://hackathon.ilmu.ai/competitions/3)
 
@@ -15,7 +17,7 @@ The only user role is **student**. Each student manages one kitchen, learns whic
 
 ## Run the client
 
-1. In NetBeans, open the inner **ExpiryHeroAI** folder containing `build.xml` and `nbproject`. Select **JDK 17** as the project's Java Platform. The IDE itself may run on a newer JDK. If switching from the earlier course build, use **Clean and Build** once.
+1. In NetBeans, open the inner **ExpiryHeroAI** folder containing `build.xml` and `nbproject`. Select **JDK 17** as the project's Java Platform. The IDE itself may run on a newer JDK.
 2. Press **F6** for the Scanner menu. Enter **14** for About, **11** for the challenge, or **0** to exit.
 3. Enter **13** to open the Swing window with the current kitchen. Its Inventory tab operates on the same lots. Its Dashboard shows reports, AI suggestions and learning progress. Close the window and run again to return to the console.
 
@@ -65,8 +67,6 @@ The next ID is the highest **current** ID plus one, or 1 on an empty shelf. A fo
 ### If a stock change fails
 
 The console and Swing show **Check your input** for invalid input and **File error** for a failed write. Adding, editing, deleting or recording food changes the in-memory inventory before writing `groceries.txt`. After a file error, the running app can still show the change. Check the file and restart to see what was saved before entering the movement again. If the stock was saved but appending to `waste_log.txt` failed, the error says the inventory was already updated.
-
-For the group leader's six-argument milk example, use a separate test copy and declare `public static void main(String[] args) throws java.io.IOException`, or catch that exception around `inventory.addItem(milk)`. The fourth-round `addItem` reports write errors through this checked exception. The original example can stay in the team's reference material.
 
 ## Configure ILMU for judging
 
