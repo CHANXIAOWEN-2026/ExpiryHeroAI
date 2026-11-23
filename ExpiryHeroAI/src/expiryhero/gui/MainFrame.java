@@ -33,12 +33,18 @@ public class MainFrame extends JFrame {
     private JLabel soonCountLabel;
     private JLabel expiredCountLabel;
 
-    // Application colours
-    private final Color GREEN = new Color(39, 145, 85);
-    private final Color RED = new Color(210, 65, 65);
-    private final Color ORANGE = new Color(210, 135, 20);
-    private final Color BLUE = new Color(45, 110, 180);
-    private final Color BACKGROUND = new Color(240, 248, 243);
+    // Modern ExpiryHero AI colour palette
+    private final Color GREEN = new Color(22, 137, 79);
+    private final Color RED = new Color(220, 53, 69);
+    private final Color ORANGE = new Color(245, 158, 11);
+    private final Color BLUE = new Color(37, 99, 190);
+    private final Color BACKGROUND = new Color(242, 249, 245);
+
+    private final Color DARK_GREEN = new Color(5, 82, 54);
+    private final Color LIGHT_GREEN = new Color(226, 246, 232);
+    private final Color LIGHT_BLUE = new Color(228, 243, 255);
+    private final Color LIGHT_ORANGE = new Color(255, 245, 222);
+    private final Color LIGHT_RED = new Color(255, 233, 235);
 
     public MainFrame() {
 
@@ -340,57 +346,54 @@ public class MainFrame extends JFrame {
         loadSampleData();
     }
 
-    // Create dashboard counter card
-    private JPanel createCounterCard(
-            String title,
-            JLabel countLabel,
-            Color colour) {
+    // Modern rounded dashboard counter card
+    private JPanel createCounterCard(String title, JLabel countLabel, Color colour) {
+        Color pastel;
+        String icon;
 
-        JPanel card = new JPanel(
-                new BorderLayout(5, 5)
-        );
+        switch (title) {
+            case "TOTAL FOOD":
+                pastel = LIGHT_BLUE;
+                icon = "\u25A3";
+                break;
+            case "FRESH":
+                pastel = LIGHT_GREEN;
+                icon = "\u2713";
+                break;
+            case "EXPIRING SOON":
+                pastel = LIGHT_ORANGE;
+                icon = "\u23F0";
+                break;
+            default:
+                pastel = LIGHT_RED;
+                icon = "!";
+                break;
+        }
 
-        card.setBackground(Color.WHITE);
+        RoundedPanel card = new RoundedPanel(pastel, 22);
+        card.setLayout(new BorderLayout(10, 0));
+        card.setPreferredSize(new Dimension(200, 125));
+        card.setBorder(BorderFactory.createEmptyBorder(18, 18, 18, 18));
 
-        card.setPreferredSize(
-                new Dimension(200, 105)
-        );
+        JLabel iconLabel = new JLabel(icon);
+        iconLabel.setFont(new Font("Segoe UI Symbol", Font.BOLD, 30));
+        iconLabel.setForeground(colour);
+        iconLabel.setPreferredSize(new Dimension(40, 60));
 
-        card.setBorder(
-                BorderFactory.createCompoundBorder(
-                        BorderFactory.createLineBorder(
-                                new Color(215, 230, 220)
-                        ),
-                        BorderFactory.createEmptyBorder(
-                                12, 12, 12, 12
-                        )
-                )
-        );
+        JPanel textPanel = new JPanel(new GridLayout(2, 1, 0, 5));
+        textPanel.setOpaque(false);
 
-        JLabel heading = new JLabel(
-                title, SwingConstants.CENTER
-        );
+        JLabel heading = new JLabel(title);
+        heading.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        heading.setForeground(DARK_GREEN);
 
-        heading.setFont(
-                new Font("Segoe UI", Font.BOLD, 13)
-        );
-
-        heading.setForeground(
-                new Color(90, 105, 95)
-        );
-
-        countLabel.setFont(
-                new Font("Segoe UI", Font.BOLD, 32)
-        );
-
+        countLabel.setFont(new Font("Segoe UI", Font.BOLD, 36));
         countLabel.setForeground(colour);
-        countLabel.setHorizontalAlignment(
-                SwingConstants.CENTER
-        );
 
-        card.add(heading, BorderLayout.NORTH);
-        card.add(countLabel, BorderLayout.CENTER);
-
+        textPanel.add(heading);
+        textPanel.add(countLabel);
+        card.add(iconLabel, BorderLayout.WEST);
+        card.add(textPanel, BorderLayout.CENTER);
         return card;
     }
 
@@ -641,5 +644,28 @@ public class MainFrame extends JFrame {
                 + "Expiring Soon: " + soon + "\n"
                 + "Fresh: " + fresh
         );
+    }
+    // Draws rounded pastel backgrounds for the dashboard cards.
+    private static class RoundedPanel extends JPanel {
+        private final Color backgroundColor;
+        private final int cornerRadius;
+
+        RoundedPanel(Color backgroundColor, int cornerRadius) {
+            this.backgroundColor = backgroundColor;
+            this.cornerRadius = cornerRadius;
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setColor(backgroundColor);
+            g2.fillRoundRect(0, 0, getWidth(), getHeight(),
+                    cornerRadius, cornerRadius);
+            g2.dispose();
+        }
     }
 }
