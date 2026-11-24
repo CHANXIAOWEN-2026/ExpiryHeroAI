@@ -46,7 +46,12 @@ public class MainFrame extends JFrame {
         workspace.setOpaque(false);
         workspace.setBorder(BorderFactory.createEmptyBorder(12, 0, 12, 14));
         workspace.add(new HeaderPanel(), BorderLayout.NORTH);
-        mainPanel.add(workspace, BorderLayout.CENTER);
+        CardLayout cards = new CardLayout();
+        JPanel pages = new JPanel(cards);
+        pages.add(workspace, "inventory");
+        WasteTrackerPanel wastePanel = new WasteTrackerPanel(inventory, this::refreshTable);
+        pages.add(wastePanel, "waste");
+        mainPanel.add(pages, BorderLayout.CENTER);
 
         // Dashboard cards stretch across the workspace.
         JPanel contentPanel = new JPanel(new BorderLayout(15, 15));
@@ -70,7 +75,7 @@ public class MainFrame extends JFrame {
         contentPanel.add(lowerSection, BorderLayout.CENTER);
         workspace.add(contentPanel, BorderLayout.CENTER);
 
-        mainPanel.add(new SidebarPanel(this, inventoryPanel::focusTable), BorderLayout.WEST);
+        mainPanel.add(new SidebarPanel(this, () -> { cards.show(pages, "inventory"); inventoryPanel.focusTable(); }, () -> { wastePanel.refresh(); cards.show(pages, "waste"); }), BorderLayout.WEST);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 5));
         buttons.setBackground(Theme.BACKGROUND);

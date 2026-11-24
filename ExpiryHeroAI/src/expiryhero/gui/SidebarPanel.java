@@ -21,7 +21,7 @@ public class SidebarPanel extends JPanel {
     private final Runnable focusInventory;
     private JButton selectedButton;
 
-    public SidebarPanel(JFrame parent, Runnable focusInventory) {
+    public SidebarPanel(JFrame parent, Runnable focusInventory, Runnable showWaste) {
         this.parent = parent;
         this.focusInventory = focusInventory;
         setOpaque(false);
@@ -68,14 +68,13 @@ public class SidebarPanel extends JPanel {
 
         JButton waste = makeNavButton("Waste Tracker", "\u267B", () -> {
             select(findNavButton("waste"));
-            showComingSoon("Waste Tracker");
+            showWaste.run();
         });
         waste.putClientProperty("nav", "waste");
         top.add(waste);
         top.add(Box.createVerticalStrut(8));
 
         JButton ai = makeNavButton("AI Suggestions", "\u2726", () -> {
-            select(findNavButton("ai"));
             showComingSoon("AI Suggestions");
         });
         ai.putClientProperty("nav", "ai");
@@ -83,7 +82,6 @@ public class SidebarPanel extends JPanel {
         top.add(Box.createVerticalStrut(8));
 
         JButton settings = makeNavButton("Settings", "\u2699", () -> {
-            select(findNavButton("settings"));
             showComingSoon("Settings");
         });
         settings.putClientProperty("nav", "settings");
@@ -195,7 +193,7 @@ public class SidebarPanel extends JPanel {
     JOptionPane.showMessageDialog(parent,
             feature + " will be available after team integration.",
             "ExpiryHero AI", JOptionPane.INFORMATION_MESSAGE);
-    select(inventoryButton());
+
     }
 
     @Override
