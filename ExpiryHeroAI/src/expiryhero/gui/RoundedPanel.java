@@ -27,10 +27,19 @@ public class RoundedPanel extends JPanel {
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
                 RenderingHints.VALUE_ANTIALIAS_ON);
+        // Soft shadow, kept inside the panel bounds.
+        for (int i = 4; i >= 1; i--) {
+            g2.setColor(new Color(36, 83, 55, 12));
+            g2.fillRoundRect(0, i, Math.max(0, getWidth()-1),
+                    Math.max(0, getHeight()-i), cornerRadius, cornerRadius);
+        }
         g2.setColor(backgroundColor);
-        g2.fillRoundRect(0, 0, getWidth(), getHeight(), cornerRadius, cornerRadius);
+        g2.fillRoundRect(0, 0, getWidth()-2, Math.max(0, getHeight()-4), cornerRadius, cornerRadius);
         g2.dispose();
     }
 }
+
+
+
 
 

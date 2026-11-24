@@ -19,63 +19,178 @@ public class MainFrame extends JFrame {
     private final DashboardPanel dashboardPanel = new DashboardPanel();
     private final FoodFormPanel foodFormPanel = new FoodFormPanel();
     private final InventoryPanel inventoryPanel = new InventoryPanel();
+    private final RightPanel rightPanel = new RightPanel();
 
     public MainFrame() {
         setTitle("ExpiryHero AI | Smart Food Waste Management");
-        setSize(1350, 780);
-        setMinimumSize(new Dimension(1150, 700));
+        setSize(1500, 900);
+        setMinimumSize(new Dimension(1200, 750));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
         JPanel mainPanel = new JPanel(new BorderLayout(15, 15));
         mainPanel.setBackground(Theme.BACKGROUND);
-        mainPanel.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
+        mainPanel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
         setContentPane(mainPanel);
 
-        JLabel title = new JLabel("ExpiryHero AI | Smart Food Waste Management",
-                SwingConstants.CENTER);
-        title.setFont(Theme.TITLE_FONT);
-        title.setForeground(Theme.DARK_GREEN);
-        mainPanel.add(title, BorderLayout.NORTH);
+        JPanel workspace = new JPanel(new BorderLayout(0, 12));
+        workspace.setOpaque(false);
+        workspace.setBorder(BorderFactory.createEmptyBorder(12, 0, 12, 14));
+        workspace.add(new HeaderPanel(), BorderLayout.NORTH);
+        mainPanel.add(workspace, BorderLayout.CENTER);
 
+        // Dashboard cards stretch across the workspace.
         JPanel contentPanel = new JPanel(new BorderLayout(15, 15));
         contentPanel.setBackground(Theme.BACKGROUND);
-        JPanel topSection = new JPanel(new BorderLayout(10, 15));
-        topSection.setBackground(Theme.BACKGROUND);
-        topSection.add(dashboardPanel, BorderLayout.NORTH);
-        topSection.add(foodFormPanel, BorderLayout.CENTER);
-        contentPanel.add(topSection, BorderLayout.NORTH);
-        contentPanel.add(inventoryPanel, BorderLayout.CENTER);
-        mainPanel.add(contentPanel, BorderLayout.CENTER);
+        contentPanel.add(dashboardPanel, BorderLayout.NORTH);
+
+        // Main workspace: food form + inventory on the left,
+        // alerts, chart placeholder and tips on the right.
+        JPanel lowerSection = new JPanel(new BorderLayout(15, 0));
+        lowerSection.setBackground(Theme.BACKGROUND);
+
+        JPanel leftColumn = new JPanel(new BorderLayout(15, 15));
+        leftColumn.setBackground(Theme.BACKGROUND);
+        leftColumn.add(foodFormPanel, BorderLayout.NORTH);
+        leftColumn.add(inventoryPanel, BorderLayout.CENTER);
+        lowerSection.add(leftColumn, BorderLayout.CENTER);
+
+        rightPanel.setPreferredSize(new Dimension(320, 0));
+        lowerSection.add(rightPanel, BorderLayout.EAST);
+
+        contentPanel.add(lowerSection, BorderLayout.CENTER);
+        workspace.add(contentPanel, BorderLayout.CENTER);
 
         mainPanel.add(new SidebarPanel(this, inventoryPanel::focusTable), BorderLayout.WEST);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 20, 5));
         buttons.setBackground(Theme.BACKGROUND);
-        JButton add = makeButton("Add Food", Theme.GREEN);
-        JButton remove = makeButton("Remove Food", Theme.RED);
-        JButton check = makeButton("Check Expiry", Theme.BLUE);
+        JButton add = makeButton("Add Food", new Color(8, 125, 41));
+JButton remove = makeButton("Remove Food", new Color(220, 41, 46));
+JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         add.addActionListener(e -> addFood());
         remove.addActionListener(e -> removeFood());
         check.addActionListener(e -> checkExpiry());
         buttons.add(add);
         buttons.add(remove);
         buttons.add(check);
-        mainPanel.add(buttons, BorderLayout.SOUTH);
+        workspace.add(buttons, BorderLayout.SOUTH);
 
         loadSampleData();
     }
 
+    
     private JButton makeButton(String text, Color color) {
-        JButton button = new JButton(text);
-        button.setBackground(color);
+
+        JButton button = new JButton(text) {
+
+            @Override
+            protected void paintComponent(Graphics g) {
+
+                Graphics2D g2 = (Graphics2D) g.create();
+
+                g2.setRenderingHint(
+                    RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON);
+
+                // Rounded background
+                Color fill = color;
+
+                if (getModel().isPressed()) {
+                    fill = color.darker();
+                } else if (getModel().isRollover()) {
+                    fill = color.brighter();
+                }
+
+                g2.setColor(fill);
+                g2.fillRoundRect(
+                    0, 0, getWidth(), getHeight(), 24, 24);
+
+                g2.dispose();
+
+                super.paintComponent(g);
+            }
+        };
+
         button.setForeground(Color.WHITE);
-        button.setFont(Theme.BUTTON_FONT);
+        button.setFont(new Font("Segoe UI", Font.BOLD, 14));
         button.setFocusPainted(false);
-        button.setOpaque(true);
-        button.setPreferredSize(new Dimension(160, 42));
+        button.setBorderPainted(false);
+        button.setContentAreaFilled(false);
+        button.setOpaque(false);
+        button.setRolloverEnabled(true);
+        button.setPreferredSize(new Dimension(180, 44));
+        button.setCursor(
+            Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+
+        // White button icons
+        button.setIcon(new Icon() {
+
+            @Override
+            public int getIconWidth() {
+                return 22;
+            }
+
+            @Override
+            public int getIconHeight() {
+                return 22;
+            }
+
+            @Override
+            public void paintIcon(Component c, Graphics g,
+                                  int x, int y) {
+
+                Graphics2D g2 = (Graphics2D) g.create();
+
+                g2.translate(x, y);
+
+                g2.setRenderingHint(
+                    RenderingHints.KEY_ANTIALIASING,
+                    RenderingHints.VALUE_ANTIALIAS_ON);
+
+                g2.setColor(Color.WHITE);
+
+                g2.setStroke(new BasicStroke(
+                    2f, BasicStroke.CAP_ROUND,
+                    BasicStroke.JOIN_ROUND));
+
+                switch (text) {
+
+                    case "Add Food":
+                        // Plus icon
+                        g2.drawLine(11, 4, 11, 18);
+                        g2.drawLine(4, 11, 18, 11);
+                        break;
+
+                    case "Remove Food":
+                        // Trash bin icon
+                        g2.drawRoundRect(5, 6, 12, 14, 2, 2);
+                        g2.drawLine(3, 5, 19, 5);
+                        g2.drawLine(8, 2, 14, 2);
+                        g2.drawLine(9, 9, 9, 17);
+                        g2.drawLine(13, 9, 13, 17);
+                        break;
+
+                    case "Check Expiry":
+                        // Calendar icon
+                        g2.drawRoundRect(2, 4, 18, 16, 3, 3);
+                        g2.drawLine(2, 9, 20, 9);
+                        g2.drawLine(7, 2, 7, 6);
+                        g2.drawLine(15, 2, 15, 6);
+                        g2.fillOval(7, 12, 2, 2);
+                        g2.fillOval(13, 12, 2, 2);
+                        break;
+                }
+
+                g2.dispose();
+            }
+        });
+
+        button.setIconTextGap(10);
+
         return button;
     }
+
 
     private void loadSampleData() {
         foods.add(new FoodItem("Milk", 2, LocalDate.now().plusDays(2)));
@@ -95,6 +210,9 @@ public class MainFrame extends JFrame {
             }
         }
         dashboardPanel.updateCounts(foods.size(), fresh, soon, expired);
+        rightPanel.updateAlerts(foods);
+        rightPanel.updateChart(foods);
+        rightPanel.updateTips(foods);
     }
 
     private void addFood() {
@@ -153,4 +271,3 @@ public class MainFrame extends JFrame {
                 + "\nExpiring Soon: " + soon + "\nFresh: " + fresh);
     }
 }
-
