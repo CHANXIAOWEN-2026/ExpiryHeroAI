@@ -58,15 +58,6 @@ public class SidebarPanel extends JPanel {
         top.add(subtitle2);
         top.add(Box.createVerticalStrut(32));
 
-        JButton dashboard = makeNavButton("Dashboard", "\u2302", () -> {
-            select(dashboardButton());
-            // The dashboard is the current main screen.
-            parent.getContentPane().requestFocusInWindow();
-        });
-        dashboard.putClientProperty("nav", "dashboard");
-        top.add(dashboard);
-        top.add(Box.createVerticalStrut(8));
-
         JButton inventory = makeNavButton("Inventory", "\u25A3", () -> {
             select(findNavButton("inventory"));
             if (focusInventory != null) focusInventory.run();
@@ -99,8 +90,8 @@ public class SidebarPanel extends JPanel {
         top.add(settings);
 
         add(top, BorderLayout.NORTH);
-        selectedButton = dashboard;
-        dashboard.repaint();
+        selectedButton = inventory;
+        inventory.repaint();
 
         JPanel artwork = new JPanel() {
             @Override protected void paintComponent(Graphics g) {
@@ -118,8 +109,8 @@ public class SidebarPanel extends JPanel {
         add(artwork, BorderLayout.CENTER);
     }
 
-    private JButton dashboardButton() {
-        return findNavButton("dashboard");
+        private JButton inventoryButton() {
+        return findNavButton("inventory");
     }
 
     private JButton findNavButton(String id) {
@@ -201,10 +192,10 @@ public class SidebarPanel extends JPanel {
     }
 
     private void showComingSoon(String feature) {
-        JOptionPane.showMessageDialog(parent,
-                feature + " will be available after team integration.",
-                "ExpiryHero AI", JOptionPane.INFORMATION_MESSAGE);
-        select(dashboardButton());
+    JOptionPane.showMessageDialog(parent,
+            feature + " will be available after team integration.",
+            "ExpiryHero AI", JOptionPane.INFORMATION_MESSAGE);
+    select(inventoryButton());
     }
 
     @Override
