@@ -24,3 +24,15 @@ hs_err_pid*
 replay_pid*
 /ExpiryHeroAI/nbproject/private/
 /ExpiryHeroAI/build/
+
+# Local ILMU settings, student records and generated files
+config.txt
+ai_log.txt
+share_list.txt
+waste.txt
+groceries.txt
+waste_log.txt
+report.txt
+progress.txt
+/ExpiryHeroAI/dist/
+/release/

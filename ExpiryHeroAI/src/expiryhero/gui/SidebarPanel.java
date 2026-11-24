@@ -12,7 +12,9 @@ import java.awt.*;
 import javax.swing.*;
 
 public class SidebarPanel extends JPanel {
-    public SidebarPanel(JFrame parent, Runnable focusInventory) {
+    private final JButton aiButton;
+
+    public SidebarPanel(JFrame parent, Runnable focusInventory, Runnable chooseAI) {
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setBackground(Theme.DARK_GREEN);
         setPreferredSize(new Dimension(205, 0));
@@ -36,13 +38,22 @@ public class SidebarPanel extends JPanel {
         addNavigation("Inventory", false, focusInventory);
         addNavigation("Waste Tracker", false, () -> JOptionPane.showMessageDialog(parent,
                 "Waste Tracker will be integrated later."));
-        addNavigation("AI Suggestions", false, () -> JOptionPane.showMessageDialog(parent,
-                "AI Suggestions will be integrated later."));
+        aiButton = addNavigation("AI Suggestions", false, chooseAI);
         addNavigation("Settings", false, () -> JOptionPane.showMessageDialog(parent,
                 "Settings will be available later."));
     }
 
-    private void addNavigation(String label, boolean selected, Runnable action) {
+    // Disable the AI button until this window receives the current result.
+    void setAIWorking(boolean working) {
+        aiButton.setEnabled(!working);
+        if (working) {
+            aiButton.setText("AI is working...");
+        } else {
+            aiButton.setText("AI Suggestions");
+        }
+    }
+
+    private JButton addNavigation(String label, boolean selected, Runnable action) {
         JButton button = new JButton(label);
         button.setFont(Theme.BUTTON_FONT);
         button.setHorizontalAlignment(SwingConstants.LEFT);
@@ -58,5 +69,6 @@ public class SidebarPanel extends JPanel {
         button.addActionListener(e -> action.run());
         add(button);
         add(Box.createVerticalStrut(10));
+        return button;
     }
 }

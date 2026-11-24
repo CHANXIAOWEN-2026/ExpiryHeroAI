@@ -7,8 +7,13 @@ package expiryhero.gui;
  *
  * @author 404 Error
  */
+import expiryhero.ai.AIFeature;
+import expiryhero.ai.RecipeFeature;
+import expiryhero.ai.ShareMessageFeature;
+import expiryhero.ai.WasteAdviceFeature;
 import expiryhero.model.FoodItem;
 import java.awt.*;
+import java.io.IOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -19,6 +24,7 @@ public class MainFrame extends JFrame {
     private final DashboardPanel dashboardPanel = new DashboardPanel();
     private final FoodFormPanel foodFormPanel = new FoodFormPanel();
     private final InventoryPanel inventoryPanel = new InventoryPanel();
+    private final SidebarPanel sidebar;
 
     public MainFrame() {
         setTitle("ExpiryHero AI | Smart Food Waste Management");
@@ -48,7 +54,8 @@ public class MainFrame extends JFrame {
         contentPanel.add(inventoryPanel, BorderLayout.CENTER);
         mainPanel.add(contentPanel, BorderLayout.CENTER);
 
-        mainPanel.add(new SidebarPanel(this, inventoryPanel::focusTable), BorderLayout.WEST);
+        sidebar = new SidebarPanel(this, inventoryPanel::focusTable, this::chooseAIFeature);
+        mainPanel.add(sidebar, BorderLayout.WEST);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 20, 5));
         buttons.setBackground(Theme.BACKGROUND);
@@ -64,6 +71,73 @@ public class MainFrame extends JFrame {
         mainPanel.add(buttons, BorderLayout.SOUTH);
 
         loadSampleData();
+    }
+
+    // Choose a feature before starting any request or writing a log.
+    private void chooseAIFeature() {
+        String[] options = {"Recipe", "Waste advice", "Share food", "Cancel"};
+        int choice = JOptionPane.showOptionDialog(this, "What would you like help with?",
+                "AI Suggestions", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
+                null, options, options[0]);
+        if (choice == 0) {
+            startAI(new RecipeFeature(currentInventory()));
+        } else if (choice == 1) {
+            startAI(new WasteAdviceFeature());
+        } else if (choice == 2) {
+            chooseShareAudience();
+        }
+    }
+
+    // Copy the current rows while we are still on the Swing thread.
+    private FoodItem[] currentInventory() {
+        FoodItem[] items = new FoodItem[foods.size()];
+        for (int i = 0; i < items.length; i++) {
+            items[i] = foods.get(i);
+        }
+        return items;
+    }
+
+    // Roommates and the community group are choices 1 and 2 in the AI feature.
+    private void chooseShareAudience() {
+        String[] audiences = {"Roommates", "Community group", "Cancel"};
+        int choice = JOptionPane.showOptionDialog(this, "Who is the draft for?",
+                "Share food", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
+                null, audiences, audiences[0]);
+        if (choice == 0 || choice == 1) {
+            ShareMessageFeature share = new ShareMessageFeature(currentInventory());
+            share.setAudience(choice + 1);
+            startAI(share);
+        }
+    }
+
+    // Only the worker waits for the network. Other dashboard actions stay available.
+    private void startAI(AIFeature feature) {
+        sidebar.setAIWorking(true);
+        Thread worker = new Thread(() -> {
+            String result;
+            try {
+                result = feature.run();
+            } catch (IOException ex) {
+                result = "Could not complete the request. " + ex.getMessage();
+            } catch (RuntimeException ex) {
+                result = "Could not complete the request. " + ex.getMessage();
+            }
+            String displayText = result;
+            SwingUtilities.invokeLater(() -> showAIResult(feature.featureName(), displayText));
+        });
+        worker.start();
+    }
+
+    // Swing shows a selectable result and makes the AI button available again.
+    private void showAIResult(String title, String message) {
+        sidebar.setAIWorking(false);
+        JTextArea result = new JTextArea(message, 12, 48);
+        result.setEditable(false);
+        result.setLineWrap(true);
+        result.setWrapStyleWord(true);
+        result.setCaretPosition(0);
+        JOptionPane.showMessageDialog(this, new JScrollPane(result), title,
+                JOptionPane.INFORMATION_MESSAGE);
     }
 
     private JButton makeButton(String text, Color color) {
