@@ -35,8 +35,8 @@ private final JButton nextButton = new JButton("Next >");
 
         super(new Color(237, 228, 250), 24);
 
-        setLayout(new BorderLayout(0, 8));
-        setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+        setLayout(new BorderLayout(0, 6));
+        setBorder(BorderFactory.createEmptyBorder(12, 15, 12, 15));
 
         // Main heading
         JLabel title = new JLabel("AI Food-Saving Tip");
@@ -67,7 +67,7 @@ private final JButton nextButton = new JButton("Next >");
         tip.setFont(new Font("Segoe UI", Font.PLAIN, 13));
         tip.setForeground(new Color(85, 85, 85));
 
-        JPanel textPanel = new JPanel(new BorderLayout(0, 6));
+        JPanel textPanel = new JPanel(new BorderLayout(0, 4));
         textPanel.setOpaque(false);
         textPanel.add(recommendation, BorderLayout.NORTH);
         textPanel.add(tip, BorderLayout.CENTER);
@@ -114,7 +114,7 @@ private final JButton nextButton = new JButton("Next >");
 
         button.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(new Color(200, 178, 232)),
-            BorderFactory.createEmptyBorder(8, 14, 8, 14)
+            BorderFactory.createEmptyBorder(5, 14, 5, 14)
         ));
 
         button.setCursor(

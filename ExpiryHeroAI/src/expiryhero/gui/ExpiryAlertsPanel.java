@@ -17,7 +17,7 @@ import java.util.Comparator;
 import java.util.List;
 import javax.swing.*;
 
-public class ExpiryAlertsPanel extends JPanel {
+public class ExpiryAlertsPanel extends RoundedPanel {
     private final List<FoodItem> alerts = new ArrayList<>();
     private int currentIndex = 0;
 
@@ -28,9 +28,9 @@ public class ExpiryAlertsPanel extends JPanel {
     private final JButton nextButton = new JButton("Next >");
 
     public ExpiryAlertsPanel() {
-        super(new BorderLayout(0, 10));
-        setBackground(new Color(255, 246, 225));
-        setBorder(BorderFactory.createEmptyBorder(15, 16, 15, 16));
+        super(new Color(255, 246, 225), 24);
+        setLayout(new BorderLayout(0, 6));
+        setBorder(BorderFactory.createEmptyBorder(12, 16, 12, 16));
 
         JPanel headingRow = new JPanel(new BorderLayout(8, 0));
         headingRow.setOpaque(false);
@@ -43,7 +43,7 @@ public class ExpiryAlertsPanel extends JPanel {
         headingRow.add(counterLabel, BorderLayout.EAST);
         add(headingRow, BorderLayout.NORTH);
 
-        JPanel textArea = new JPanel(new BorderLayout(0, 6));
+        JPanel textArea = new JPanel(new BorderLayout(0, 4));
         textArea.setOpaque(false);
         messageLabel.setFont(new Font("Segoe UI", Font.BOLD, 14));
         messageLabel.setForeground(Theme.ORANGE);
@@ -87,7 +87,7 @@ public class ExpiryAlertsPanel extends JPanel {
         button.setFocusPainted(false);
         button.setBorder(BorderFactory.createCompoundBorder(
         BorderFactory.createLineBorder(new Color(235, 207, 133)),
-        BorderFactory.createEmptyBorder(8, 14, 8, 14)
+        BorderFactory.createEmptyBorder(5, 14, 5, 14)
         ));
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     }
