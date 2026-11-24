@@ -18,36 +18,38 @@ public class FoodItem
     private int quantity;
     private LocalDate expiryDate;
 
-    public FoodItem(String name, int quantity, LocalDate expiryDate) 
-    {
+    public FoodItem(String name, int quantity, LocalDate expiryDate) {
+
         this.name = name;
         this.quantity = quantity;
         this.expiryDate = expiryDate;
     }
 
-    public String getName() 
-    {
+    public String getName() {
         return name;
     }
 
-    public int getQuantity() 
-    {
+    public int getQuantity() {
         return quantity;
     }
 
-    public LocalDate getExpiryDate() 
-    {
+    public LocalDate getExpiryDate() {
         return expiryDate;
     }
 
-    public long getDaysUntilExpiry() 
-    {
+    // Update quantity
+    public void setQuantity(int quantity) {
+        this.quantity = quantity;
+    }
+
+    public long getDaysUntilExpiry() {
+
         return ChronoUnit.DAYS.between(
                 LocalDate.now(), expiryDate);
     }
 
-    public String getStatus() 
-    {
+    public String getStatus() {
+
         long days = getDaysUntilExpiry();
 
         if (days < 0) {

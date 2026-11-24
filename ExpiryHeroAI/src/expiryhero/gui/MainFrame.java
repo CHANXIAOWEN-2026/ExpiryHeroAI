@@ -8,6 +8,7 @@ package expiryhero.gui;
  * @author 404 Error
  */
 import expiryhero.model.FoodItem;
+import expiryhero.model.InventoryManager;
 import java.awt.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -15,7 +16,15 @@ import java.util.ArrayList;
 import javax.swing.*;
 
 public class MainFrame extends JFrame {
-    private final ArrayList<FoodItem> foods = new ArrayList<>();
+    private final InventoryManager inventory = new InventoryManager();
+
+    private ArrayList<FoodItem> getFoods() {
+        ArrayList<FoodItem> result = new ArrayList<>();
+        for (int i = 0; i < inventory.getCount(); i++) {
+            result.add(inventory.getFoodAt(i));
+        }
+        return result;
+    }
     private final DashboardPanel dashboardPanel = new DashboardPanel();
     private final FoodFormPanel foodFormPanel = new FoodFormPanel();
     private final InventoryPanel inventoryPanel = new InventoryPanel();
@@ -63,7 +72,7 @@ public class MainFrame extends JFrame {
 
         mainPanel.add(new SidebarPanel(this, inventoryPanel::focusTable), BorderLayout.WEST);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 20, 5));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 5));
         buttons.setBackground(Theme.BACKGROUND);
         JButton add = makeButton("Add Food", new Color(8, 125, 41));
 JButton remove = makeButton("Remove Food", new Color(220, 41, 46));
@@ -71,7 +80,10 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         add.addActionListener(e -> addFood());
         remove.addActionListener(e -> removeFood());
         check.addActionListener(e -> checkExpiry());
+        JButton update = makeButton("Update Quantity", new Color(128, 84, 179));
+        update.addActionListener(e -> updateQuantity());
         buttons.add(add);
+        buttons.add(update);
         buttons.add(remove);
         buttons.add(check);
         workspace.add(buttons, BorderLayout.SOUTH);
@@ -162,6 +174,13 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
                         g2.drawLine(4, 11, 18, 11);
                         break;
 
+                    case "Update Quantity":
+                        g2.drawLine(5, 17, 17, 5);
+                        g2.drawLine(5, 17, 5, 12);
+                        g2.drawLine(5, 17, 10, 17);
+                        g2.drawLine(14, 4, 18, 8);
+                        break;
+
                     case "Remove Food":
                         // Trash bin icon
                         g2.drawRoundRect(5, 6, 12, 14, 2, 2);
@@ -193,13 +212,14 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
 
 
     private void loadSampleData() {
-        foods.add(new FoodItem("Milk", 2, LocalDate.now().plusDays(2)));
-        foods.add(new FoodItem("Bread", 1, LocalDate.now().minusDays(1)));
-        foods.add(new FoodItem("Apple", 5, LocalDate.now().plusDays(7)));
+        inventory.addFood(new FoodItem("Milk", 2, LocalDate.now().plusDays(2)));
+        inventory.addFood(new FoodItem("Bread", 1, LocalDate.now().minusDays(1)));
+        inventory.addFood(new FoodItem("Apple", 5, LocalDate.now().plusDays(7)));
         refreshTable();
     }
 
     private void refreshTable() {
+        ArrayList<FoodItem> foods = getFoods();
         inventoryPanel.showFoods(foods);
         int fresh = 0, soon = 0, expired = 0;
         for (FoodItem food : foods) {
@@ -226,7 +246,14 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
                 throw new IllegalArgumentException("Quantity must be greater than zero.");
             }
             LocalDate expiryDate = LocalDate.parse(foodFormPanel.getExpiryText());
-            foods.add(new FoodItem(name, quantity, expiryDate));
+            FoodItem existing = inventory.searchFood(name, expiryDate);
+            if (existing != null && (long) existing.getQuantity() + quantity > Integer.MAX_VALUE) {
+                throw new IllegalArgumentException("Quantity is too large.");
+            }
+            if (!inventory.addFood(new FoodItem(name, quantity, expiryDate))) {
+                JOptionPane.showMessageDialog(this, "Inventory is full (100 records).");
+                return;
+            }
             refreshTable();
             foodFormPanel.clearFields();
             JOptionPane.showMessageDialog(this, "Food added successfully!");
@@ -251,13 +278,36 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
                 "Are you sure you want to remove this food?",
                 "Confirm Removal", JOptionPane.YES_NO_OPTION);
         if (confirm != JOptionPane.YES_OPTION) return;
-        foods.remove(row);
+        FoodItem selected = inventory.getFoodAt(row);
+        if (selected == null || !inventory.deleteFood(selected.getName(), selected.getExpiryDate())) return;
         refreshTable();
         JOptionPane.showMessageDialog(this, "Food removed successfully!");
     }
 
+    private void updateQuantity() {
+        FoodItem selected = inventory.getFoodAt(inventoryPanel.getSelectedModelRow());
+        if (selected == null) {
+            JOptionPane.showMessageDialog(this, "Please select a food item first.");
+            return;
+        }
+        String input = JOptionPane.showInputDialog(this,
+                "Enter new quantity for " + selected.getName(), selected.getQuantity());
+        if (input == null) return;
+        try {
+            int quantity = Integer.parseInt(input.trim());
+            if (quantity <= 0) throw new NumberFormatException();
+            if (inventory.updateQuantity(selected.getName(), selected.getExpiryDate(), quantity)) {
+                refreshTable();
+                JOptionPane.showMessageDialog(this, "Quantity updated successfully!");
+            }
+        } catch (NumberFormatException ex) {
+            JOptionPane.showMessageDialog(this, "Enter a positive whole number.");
+        }
+    }
+
     private void checkExpiry() {
         refreshTable();
+        ArrayList<FoodItem> foods = getFoods();
         int fresh = 0, soon = 0, expired = 0;
         for (FoodItem food : foods) {
             switch (food.getStatus()) {
