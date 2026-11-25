@@ -39,6 +39,13 @@ public class WasteTracker {
         records = bigger;
     }
 
+    public boolean removeRecord(int index) {
+        if (index < 0 || index >= count) return false;
+        for (int i = index; i < count - 1; i++) records[i] = records[i + 1];
+        records[--count] = null;
+        return true;
+    }
+
     public int getCount() {
         return count;
     }
