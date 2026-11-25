@@ -21,7 +21,7 @@ public class SidebarPanel extends JPanel {
     private final Runnable focusInventory;
     private JButton selectedButton;
 
-    public SidebarPanel(JFrame parent, Runnable focusInventory, Runnable showWaste) {
+    public SidebarPanel(JFrame parent, Runnable focusInventory, Runnable showWaste, Runnable showAI) {
         this.parent = parent;
         this.focusInventory = focusInventory;
         setOpaque(false);
@@ -75,7 +75,8 @@ public class SidebarPanel extends JPanel {
         top.add(Box.createVerticalStrut(8));
 
         JButton ai = makeNavButton("AI Suggestions", "\u2726", () -> {
-            showComingSoon("AI Suggestions");
+            select(findNavButton("ai"));
+            showAI.run();
         });
         ai.putClientProperty("nav", "ai");
         top.add(ai);

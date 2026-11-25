@@ -181,6 +181,12 @@ public class WasteTrackerPanel extends JPanel {
         }
     }
 
+    public WasteTracker snapshotWaste() throws InvalidRecordException {
+        WasteTracker copy = new WasteTracker();
+        for (int i=0; i<tracker.getCount(); i++) copy.addRecord(tracker.getRecord(i));
+        return copy;
+    }
+
     public void refresh() {
         foods.removeAllItems();
         for(int i=0;i<inventory.getCount();i++) foods.addItem(inventory.getFoodAt(i));
