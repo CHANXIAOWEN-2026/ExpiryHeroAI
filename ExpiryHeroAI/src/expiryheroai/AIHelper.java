@@ -25,7 +25,7 @@ public class AIHelper {
         try {
             connection = (HttpURLConnection) URI.create(ENDPOINT).toURL().openConnection();
             connection.setConnectTimeout(5000);
-            connection.setReadTimeout(15000);
+            connection.setReadTimeout(30000);
             connection.setRequestMethod("POST");
             connection.setRequestProperty("Authorization", "Bearer " + key);
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
@@ -72,7 +72,7 @@ public class AIHelper {
     private void send(HttpURLConnection connection, String model, String prompt)
             throws IOException {
         String body = "{\"model\":" + quote(model) + ",\"messages\":[{\"role\":\"user\","
-                + "\"content\":" + quote(prompt) + "}],\"max_tokens\":700}";
+                + "\"content\":" + quote(prompt) + "}],\"max_tokens\":1600}";
         try (OutputStream out = connection.getOutputStream()) {
             out.write(body.getBytes(UTF_8));
         }

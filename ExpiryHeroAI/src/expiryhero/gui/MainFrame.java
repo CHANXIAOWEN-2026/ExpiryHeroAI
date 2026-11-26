@@ -219,8 +219,8 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
 
 
     private void loadSampleData() {
-        inventory.addFood(new FoodItem("Milk", 2, LocalDate.now().plusDays(2)));
-        inventory.addFood(new FoodItem("Bread", 1, LocalDate.now().minusDays(1)));
+        inventory.addFood(new FoodItem("Pasta", 2, LocalDate.now().plusDays(2)));
+        inventory.addFood(new FoodItem("Bacon", 1, LocalDate.now().minusDays(1)));
         inventory.addFood(new FoodItem("Apple", 5, LocalDate.now().plusDays(7)));
         refreshTable();
     }

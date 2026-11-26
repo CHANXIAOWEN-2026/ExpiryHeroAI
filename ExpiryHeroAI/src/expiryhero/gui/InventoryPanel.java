@@ -77,7 +77,7 @@ public class InventoryPanel extends JPanel {
         table.setIntercellSpacing(new Dimension(0, 1));
         table.setFillsViewportHeight(true);
         table.setBackground(Color.WHITE);
-        table.setSelectionBackground(new Color(206, 232, 219));
+        table.setSelectionBackground(new Color(187, 221, 251));
         table.setSelectionForeground(Theme.DARK_GREEN);
         table.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
 
