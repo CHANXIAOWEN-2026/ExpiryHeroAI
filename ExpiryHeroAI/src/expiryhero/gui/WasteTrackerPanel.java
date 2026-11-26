@@ -221,6 +221,31 @@ public class WasteTrackerPanel extends JPanel {
         inventoryChanged.run(); refresh();
     }
 
+    public void recordCooked(FoodItem[] batches, int[] amounts) throws InvalidRecordException {
+        if(batches.length!=amounts.length) throw new IllegalArgumentException("Invalid quantities.");
+        java.util.Set<FoodItem> seen=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<FoodItem,Boolean>());
+        java.util.List<UsageRecord> records=new java.util.ArrayList<>();
+        long total=(long)tracker.getTotalQuantityByType("USED")+tracker.getTotalQuantityByType("WASTED");
+        for(int i=0;i<batches.length;i++){
+            FoodItem f=batches[i]; int n=amounts[i];
+            if(f==null || inventory.searchFood(f.getName(),f.getExpiryDate())!=f || !seen.add(f) || n<0 || n>f.getQuantity() || "Expired".equals(f.getStatus())) throw new IllegalArgumentException("Stock changed. Please regenerate.");
+            if(n>0){total+=n; records.add(new UsedRecord(f.getName(),n,LocalDate.now().toString()));}
+        }
+        if(records.isEmpty()) throw new IllegalArgumentException("Confirm at least one consumed unit.");
+        if(total>Integer.MAX_VALUE) throw new IllegalArgumentException("Usage total is too large.");
+        int start=tracker.getCount();
+        try{for(UsageRecord r:records)tracker.addRecord(r);}catch(InvalidRecordException ex){while(tracker.getCount()>start)tracker.removeRecord(tracker.getCount()-1);throw ex;}
+        int j=0;
+        for(int i=0;i<batches.length;i++){
+            if(amounts[i]==0)continue;
+            FoodItem f=batches[i]; int remaining=f.getQuantity()-amounts[i];
+            batchDates.put(records.get(j++),f.getExpiryDate());
+            if(remaining==0)inventory.deleteFood(f.getName(),f.getExpiryDate());
+            else inventory.updateQuantity(f.getName(),f.getExpiryDate(),remaining);
+        }
+        inventoryChanged.run(); refresh();
+    }
+
     private void record(boolean wasted) {
         try {
             FoodItem selected=(FoodItem)foods.getSelectedItem();
