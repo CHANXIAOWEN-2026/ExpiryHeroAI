@@ -113,6 +113,30 @@ public class InventoryManager {
         return false;
     }
 
+    // Change the date of one batch; merge only when the caller allows it.
+    public boolean updateExpiryDate(String name, LocalDate oldDate,
+            LocalDate newDate, boolean allowMerge) {
+        if (newDate == null) return false;
+        FoodItem source = searchFood(name, oldDate);
+        if (source == null) return false;
+        if (oldDate.equals(newDate)) return true;
+        FoodItem target = searchFood(name, newDate);
+        if (target != null) {
+            long total = (long) target.getQuantity() + source.getQuantity();
+            if (!allowMerge || total > Integer.MAX_VALUE) return false;
+            if (!deleteFood(name, oldDate)) return false;
+            target.setQuantity((int) total);
+            return true;
+        }
+        for (int i = 0; i < count; i++) {
+            if (items[i] == source) {
+                items[i] = new FoodItem(source.getName(), source.getQuantity(), newDate);
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Get total number of food
     public int getCount() {
         return count;

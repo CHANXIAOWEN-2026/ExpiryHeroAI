@@ -89,8 +89,11 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         check.addActionListener(e -> checkExpiry());
         JButton update = makeButton("Update Quantity", new Color(128, 84, 179));
         update.addActionListener(e -> updateQuantity());
+        JButton updateDate = makeButton("Update Expiry Date", new Color(0, 115, 125));
+        updateDate.addActionListener(e -> updateExpiryDate());
         buttons.add(add);
         buttons.add(update);
+        buttons.add(updateDate);
         buttons.add(remove);
         buttons.add(check);
         workspace.add(buttons, BorderLayout.SOUTH);
@@ -138,8 +141,11 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         button.setContentAreaFilled(false);
         button.setOpaque(false);
         button.setRolloverEnabled(true);
-        button.setPreferredSize(new Dimension(180, 44));
-        button.setCursor(
+        button.setMargin(new Insets(0, 8, 0, 8));
+        button.setPreferredSize(new Dimension(
+                button.getFontMetrics(button.getFont())
+                      .stringWidth(text) + 64, 44));
+                button.setCursor(
             Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         // White button icons
@@ -197,6 +203,7 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
                         g2.drawLine(13, 9, 13, 17);
                         break;
 
+                    case "Update Expiry Date":
                     case "Check Expiry":
                         // Calendar icon
                         g2.drawRoundRect(2, 4, 18, 16, 3, 3);
@@ -310,6 +317,116 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this, "Enter a positive whole number.");
         }
+    }
+
+    private void updateExpiryDate() {
+        FoodItem selected = inventory.getFoodAt(inventoryPanel.getSelectedModelRow());
+        if (selected == null) {
+            JOptionPane.showMessageDialog(this, "Please select a food item first.");
+            return;
+        }
+        LocalDate oldDate = selected.getExpiryDate();
+        JTextField dateField = new JTextField(oldDate.toString(), 12);
+        JButton calendar = new JButton("Choose Date");
+        calendar.addActionListener(e -> showExpiryCalendar(calendar, dateField));
+        JPanel input = new JPanel(new BorderLayout(8, 8));
+        input.add(new JLabel("New expiry date (YYYY-MM-DD)"), BorderLayout.NORTH);
+        input.add(dateField, BorderLayout.CENTER);
+        input.add(calendar, BorderLayout.EAST);
+        JPanel form = new JPanel(new BorderLayout(0, 10));
+        form.add(new JLabel(selected.getName() + " | Quantity: " + selected.getQuantity()
+                + " | Current expiry: " + oldDate), BorderLayout.NORTH);
+        form.add(input, BorderLayout.CENTER);
+        form.add(new JLabel("Correct the recorded date using the food label."), BorderLayout.SOUTH);
+        while (JOptionPane.showConfirmDialog(this, form, "Update Expiry Date",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+            LocalDate newDate;
+            try { newDate = LocalDate.parse(dateField.getText().trim()); }
+            catch (DateTimeParseException ex) {
+                JOptionPane.showMessageDialog(this, "Enter a valid date in YYYY-MM-DD format.");
+                continue;
+            }
+            if (newDate.equals(oldDate)) return;
+            FoodItem target = inventory.searchFood(selected.getName(), newDate);
+            if (target != null && JOptionPane.showConfirmDialog(this,
+                    "A batch with this date already exists. Merge the quantities?",
+                    "Merge batches", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+            if (!inventory.updateExpiryDate(selected.getName(), oldDate, newDate, target != null)) {
+                JOptionPane.showMessageDialog(this, "Update failed. Check the batch and total quantity.");
+                return;
+            }
+            refreshTable();
+            JOptionPane.showMessageDialog(this, "Expiry date updated successfully!");
+            return;
+        }
+    }
+
+    private void showExpiryCalendar(JButton anchor, JTextField dateField) {
+        LocalDate initial;
+        try {
+            initial = LocalDate.parse(dateField.getText().trim());
+        } catch (DateTimeParseException ex) {
+            initial = LocalDate.now();
+        }
+        JPopupMenu popup = new JPopupMenu();
+        popup.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
+        JPanel content = new JPanel(new BorderLayout(0, 8));
+        content.setBackground(Color.WHITE);
+        content.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        popup.add(content);
+        java.time.YearMonth[] displayed = {java.time.YearMonth.from(initial)};
+        Runnable[] redraw = new Runnable[1];
+        redraw[0] = () -> {
+            content.removeAll();
+            JPanel navigation = new JPanel(new BorderLayout());
+            navigation.setOpaque(false);
+            JButton previous = new JButton("<");
+            JButton next = new JButton(">");
+            JLabel monthTitle = new JLabel(
+                    displayed[0].getMonth().toString() + " " + displayed[0].getYear(),
+                    SwingConstants.CENTER);
+            monthTitle.setFont(Theme.HEADING_FONT);
+            previous.addActionListener(e -> {
+                displayed[0] = displayed[0].minusMonths(1);
+                redraw[0].run();
+            });
+            next.addActionListener(e -> {
+                displayed[0] = displayed[0].plusMonths(1);
+                redraw[0].run();
+            });
+            navigation.add(previous, BorderLayout.WEST);
+            navigation.add(monthTitle, BorderLayout.CENTER);
+            navigation.add(next, BorderLayout.EAST);
+            content.add(navigation, BorderLayout.NORTH);
+            JPanel days = new JPanel(new GridLayout(0, 7, 3, 3));
+            days.setOpaque(false);
+            for (String dayName : new String[]{"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"}) {
+                JLabel header = new JLabel(dayName, SwingConstants.CENTER);
+                header.setFont(new Font("Segoe UI", Font.BOLD, 11));
+                days.add(header);
+            }
+            int blanks = displayed[0].atDay(1).getDayOfWeek().getValue() - 1;
+            for (int i = 0; i < blanks; i++) days.add(new JLabel(""));
+            for (int day = 1; day <= displayed[0].lengthOfMonth(); day++) {
+                LocalDate date = displayed[0].atDay(day);
+                JButton dayButton = new JButton(Integer.toString(day));
+                dayButton.setMargin(new Insets(3, 3, 3, 3));
+                dayButton.setPreferredSize(new Dimension(36, 32));
+                dayButton.setFocusPainted(false);
+                if (date.equals(LocalDate.now())) dayButton.setBackground(Theme.LIGHT_GREEN);
+                dayButton.addActionListener(e -> {
+                    dateField.setText(date.toString());
+                    popup.setVisible(false);
+                });
+                days.add(dayButton);
+            }
+            content.add(days, BorderLayout.CENTER);
+            content.revalidate();
+            content.repaint();
+            popup.pack();
+        };
+        redraw[0].run();
+        popup.show(anchor, 0, anchor.getHeight());
     }
 
     private void checkExpiry() {
