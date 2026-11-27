@@ -43,12 +43,14 @@ public class RecipeFeature extends AIFeature {
     protected String buildPrompt() {
         // Both recipe and sharing follow the expiry status used by the inventory.
         lots = eligibleLots(inventory, mode);
+        java.util.Set<String> eligible=new java.util.HashSet<>(); for(FoodItem f:lots)eligible.add(f.getName().trim().toLowerCase(Locale.ROOT));
+        if(!eligible.containsAll(preferences.preferred))throw new IllegalArgumentException("Preferred ingredients are no longer available. Review your selection.");
         if (lots.length == 0) {
             return "";
         }
-        String policy = preferences.pantry == RecipePreferences.Pantry.STRICT ? "Only listed inventory foods. Water for washing does not need an ITEM line." : preferences.pantry == RecipePreferences.Pantry.COMMON ? "Only inventory foods and basic seasonings (salt, sugar, oil, pepper, spices, sauces, water)." : "Inventory foods, basic seasonings and extra groceries allowed.";
+        String policy = preferences.pantry == RecipePreferences.Pantry.STRICT ? "Only listed inventory foods. Water for washing does not need an ITEM line." : preferences.pantry == RecipePreferences.Pantry.COMMON ? "Only inventory foods and basic seasonings (salt, sugar, oil, pepper, spices, sauces, water)." : preferences.pantry == RecipePreferences.Pantry.AI ? "Choose the best coherent combination yourself; prioritize eligible inventory and minimize purchases. Basic seasonings and extra groceries allowed." : "Inventory foods, basic seasonings and extra groceries allowed.";
         return preferences.prompt() + policy + (useAll ? " Include every eligible food if compatible; use side dishes if useful." : " Choose suitable foods.")
-            + " Prioritize earliest expiry. Use only eligible inventory foods; never use excluded or expired foods. Every food used in instructions must be listed. Do not invent ham, eggs or other foods unless allowed and listed. Return plain text, one field per line. Java classifies ingredients, so do NOT use PANTRY, EXTRA or SKIP fields. For inventory food use ITEM: exact food name, whole stock units needed, cooking amount (e.g. ITEM: Milk,1,3 tbsp). Stock units are estimated packages, not grams or millilitres. For unlisted foods use ITEM: name,0,cooking amount. Each ITEM has exactly two commas. The middle field must contain digits only, never the word unit or units. Examples: ITEM: Salt,0,1 tsp; ITEM: Garlic,0,2 cloves; ITEM: Milk,1,3 tbsp (only if Milk is eligible). Never add a fourth field or a category flag. Put each ITEM on its own line. Do not exceed stock or requested servings. If fewer servings explain why. Format:\nTITLE: dish\nDESCRIPTION: description\nMINUTES: integer\nSERVINGS: integer\nDIFFICULTY: Easy\nITEM: name,stock units,cooking amount\nSTEP: instruction (repeat)\nTIP: advice\nEND\nEligible inventory:\n" + describeLots();
+            + " Prioritize earliest expiry. Use only eligible inventory foods; never use excluded or expired foods. Every ingredient used in any STEP must have its own ITEM line, including sugar, salt, oil, spices and sauces, even tiny or optional amounts. Before returning, cross-check every STEP against ITEM lines. Never say add sugar or season to taste unless the specific seasoning and amount are listed. If a seasoning is not permitted, omit it from both ingredients and steps. Do not invent ham, eggs or other foods unless allowed and listed. Return plain text, one field per line. Java classifies ingredients, so do NOT use PANTRY, EXTRA or SKIP fields. For inventory food use ITEM: exact food name, whole stock units needed, cooking amount (e.g. ITEM: Milk,1,3 tbsp). Stock units are estimated packages, not grams or millilitres. For unlisted foods use ITEM: name,0,cooking amount. Each ITEM has exactly two commas. The middle field must contain digits only, never the word unit or units. Examples: ITEM: Salt,0,1 tsp; ITEM: Garlic,0,2 cloves; ITEM: Milk,1,3 tbsp (only if Milk is eligible). Never add a fourth field or a category flag. For each extra grocery (not inventory or common seasoning), add exactly one PRICE: exact ingredient name,estimated total RM cost for the quantity required (numeric, e.g. PRICE: Cooking cream,5.50). Do not add PRICE for inventory or assumed seasonings. Estimate realistic Malaysian prices, not verified prices. Respect any shopping budget or ingredient preferences in special requests; never use expired or discarded food. Put each ITEM on its own line. Do not exceed stock or requested servings. If fewer servings explain why. Format:\nTITLE: dish\nDESCRIPTION: description\nMINUTES: integer\nSERVINGS: integer\nDIFFICULTY: Easy\nITEM: name,stock units,cooking amount\nSTEP: instruction (repeat)\nTIP: advice\nEND\nEligible inventory:\n" + describeLots();
     }
 
     public static FoodItem[] eligibleLots(FoodItem[] inventory, Mode mode) {
@@ -71,6 +73,10 @@ public class RecipeFeature extends AIFeature {
     public RecipePlan parsePlan(String response) {
         RecipePlan p = RecipePlan.parse(response, lots, inventory, preferences.pantry);
         if(p.servings > preferences.servings) throw new IllegalArgumentException("Too many servings requested by AI");
+        java.util.Set<String> used=new java.util.HashSet<>(); for(RecipePlan.Usage u:p.usage)if(u.used>0)used.add(u.food.getName().trim().toLowerCase(Locale.ROOT));
+        if(!used.containsAll(preferences.preferred))throw new IllegalArgumentException("Missing mandatory preferred ingredients: "+preferences.preferred);
+        if(preferences.budget!=null && p.additionalCost().compareTo(preferences.budget)>0)throw new IllegalArgumentException("Estimated additional cost exceeds RM "+preferences.budget);
+        if(preferences.budget!=null && preferences.budget.signum()==0 && !p.extra.isEmpty())throw new IllegalArgumentException("No additional purchases permitted");
         return p;
     }
 
@@ -83,7 +89,7 @@ public class RecipeFeature extends AIFeature {
             String reason = invalid.getMessage() == null ? "Invalid structured format" : invalid.getMessage();
             try {
                 String repaired = new AIHelper().ask(buildPrompt() + "\nPrevious attempt failed validation: " + reason
-                    + "\nGenerate a new complete recipe using ITEM lines only. Include every ingredient used in steps. End with END.");
+                    + "\nGenerate a new complete recipe using the specified ITEM and PRICE fields. Include every ingredient used in steps. End with END.");
                 parsePlan(repaired);
                 return "ILMU online | Recipe\n" + repaired;
             } catch (AIServiceException | IllegalArgumentException unavailable) { return first; }
@@ -110,6 +116,8 @@ public class RecipeFeature extends AIFeature {
     /** Base a local recipe on the first batch and include the actual candidates. */
     @Override
     protected String offlineAnswer() {
+        java.util.Set<String> eligible=new java.util.HashSet<>(); for(FoodItem f:lots)eligible.add(f.getName().trim().toLowerCase(Locale.ROOT));
+        if(!eligible.containsAll(preferences.preferred))throw new IllegalArgumentException("Preferred ingredients are no longer available. Review your selection.");
         if (lots.length == 0) {
             return "No eligible in-date ingredients for the selected mode.";
         }

@@ -34,14 +34,36 @@ public class AISuggestionsPanel extends JPanel {
     private final JComboBox<String> cuisine = new JComboBox<>(new String[]{"Any cuisine","Malaysian","Chinese","Malay","Indian","Western","Japanese","Korean","Thai","Italian","Vietnamese","Fusion","Other"});
     private final JComboBox<String> pantry = new JComboBox<>(
     new String[]{
-        "Only use what I have",
+        "Use available ingredients only",
         "Include basic seasonings",
-        "Allow extra groceries"
+        "Allow additional ingredients to purchase",
+        "Let AI decide the best combination"
     }
 );
+    private final JComboBox<String> budget=new JComboBox<>(new String[]{"RM 0 - No purchases","RM 0 - RM 5","RM 0 - RM 10","RM 0 - RM 20","RM 0 - RM 30","RM 0 - RM 50","No budget restriction"});
+    private final java.util.Set<String> preferred=new java.util.LinkedHashSet<>();
+    private final java.util.List<JComponent> preferredControls=new ArrayList<>();
+    private int purchaseBudget=2;
+    private boolean syncingBudget;
+    private java.math.BigDecimal selectedBudget(){int i=budget.getSelectedIndex();return i==6?null:java.math.BigDecimal.valueOf(new int[]{0,5,10,20,30,50}[i]);}
+    private void syncBudget(){syncingBudget=true;try{budget.setSelectedIndex(pantry.getSelectedIndex()<2?0:purchaseBudget);budget.setEnabled(generate.isEnabled()&&feature.getSelectedIndex()==0&&pantry.getSelectedIndex()>=2);}finally{syncingBudget=false;}}
+    private String foodKey(FoodItem f){return f.getName().trim().toLowerCase(java.util.Locale.ROOT);}
     private final JCheckBox useAll = new JCheckBox("Try to use every available ingredient", true);
     private final JTextArea request = new JTextArea(3,18);
     private final JPanel preferencesPanel = new JPanel(new GridBagLayout());
+    private final JComboBox<String> wastePeriod = new JComboBox<>(new String[]{"Last 7 days", "Last 30 days", "All time"});
+    private final JCheckBox patterns = new JCheckBox("Analyse waste patterns", true), includeStock = new JCheckBox("Include current inventory", true), money = new JCheckBox("Money-saving strategies", true), compare = new JCheckBox("Compare previous period", true);
+    private final JTextArea wasteRequest = new JTextArea(3, 16);
+    private final JPanel wasteOptions = new JPanel(new GridBagLayout());
+    private int wasteDays(){return new int[]{7,30,0}[wastePeriod.getSelectedIndex()];}
+    private void setupWasteOptions(){
+        wasteOptions.setOpaque(false); GridBagConstraints c=new GridBagConstraints(); c.gridx=0;c.weightx=1;c.fill=GridBagConstraints.HORIZONTAL;c.insets=new Insets(3,0,3,0);
+        for(JCheckBox b:new JCheckBox[]{patterns,includeStock,money,compare}){b.setOpaque(false);b.setFont(Theme.BODY_FONT);b.addActionListener(e->clearResponse());}
+        wasteRequest.setLineWrap(true);wasteRequest.setWrapStyleWord(true);wasteRequest.setFont(Theme.BODY_FONT);
+        JScrollPane scroll=new JScrollPane(wasteRequest);scroll.setPreferredSize(new Dimension(200,70));styleScrollBar(scroll);
+        for(JComponent x:new JComponent[]{label("Analysis preferences",16,purple),patterns,includeStock,money,compare,label("Additional requests (optional)",13,Theme.TEXT),scroll}){c.gridy++;wasteOptions.add(x,c);}
+        wasteRequest.getDocument().addDocumentListener(new javax.swing.event.DocumentListener(){public void insertUpdate(javax.swing.event.DocumentEvent e){clearResponse();}public void removeUpdate(javax.swing.event.DocumentEvent e){clearResponse();}public void changedUpdate(javax.swing.event.DocumentEvent e){clearResponse();}});
+    }
     private final JButton generate = new JButton("Generate Suggestions"), copy = new JButton("Copy Response");
     public AISuggestionsPanel(InventoryManager inventory, WasteTrackerPanel waste) {
         this.inventory=inventory; this.waste=waste;
@@ -59,7 +81,7 @@ public class AISuggestionsPanel extends JPanel {
         for(int i=0;i<3;i++){final int index=i; tabs[i]=new JButton("<html><b>"+names[i]+"</b><br>"+notes[i]+"</html>"); tabs[i].setIcon(new FeatureIcon(i)); tabs[i].setIconTextGap(12); tabs[i].setContentAreaFilled(false); tabs[i].setOpaque(false); tabs[i].setUI(new javax.swing.plaf.basic.BasicButtonUI(){@Override public void paint(Graphics g,JComponent c){JButton b=(JButton)c;Graphics2D p=(Graphics2D)g.create();p.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);p.setColor(b.getBackground());p.fillRoundRect(0,0,b.getWidth()-1,b.getHeight()-1,20,20);if(feature.getSelectedIndex()==index){p.setColor(b.getForeground());p.setStroke(new BasicStroke(2));p.drawRoundRect(1,1,b.getWidth()-3,b.getHeight()-3,20,20);}p.dispose();super.paint(g,c);}}); tabs[i].setHorizontalAlignment(SwingConstants.LEFT); tabs[i].setFont(Theme.BODY_FONT); tabs[i].setFocusPainted(false); tabs[i].setPreferredSize(new Dimension(160,66)); tabs[i].setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)); tabs[i].addActionListener(e->feature.setSelectedIndex(index)); choices.add(tabs[i]);}
         top.add(choices,BorderLayout.CENTER); add(top,BorderLayout.NORTH);
         RoundedPanel left=panel(Color.WHITE); left.setPreferredSize(new Dimension(340,0)); left.setLayout(new BorderLayout(8,8));
-        JPanel controls=transparent(new GridBagLayout()); GridBagConstraints gc=new GridBagConstraints(); gc.gridx=0; gc.weightx=1; gc.fill=GridBagConstraints.HORIZONTAL; gc.insets=new Insets(0,0,7,0); for(JComponent c:new JComponent[]{preferencesPanel,modeLabel,mode,useAll,audienceLabel,audience,sectionTitle}){gc.gridy++;controls.add(c,gc);}
+        JPanel controls=transparent(new GridBagLayout()); GridBagConstraints gc=new GridBagConstraints(); gc.gridx=0; gc.weightx=1; gc.fill=GridBagConstraints.HORIZONTAL; gc.insets=new Insets(0,0,7,0); for(JComponent c:new JComponent[]{preferencesPanel,modeLabel,mode,useAll,audienceLabel,audience,wastePeriod,sectionTitle}){gc.gridy++;controls.add(c,gc);}
         mode.setFont(Theme.BODY_FONT); audience.setFont(Theme.BODY_FONT); for(JComboBox<String> c:java.util.Arrays.asList(mode,audience)){c.setBackground(Color.WHITE);c.setPreferredSize(new Dimension(220,36));} sectionTitle.setFont(Theme.HEADING_FONT); sectionTitle.setForeground(Theme.DARK_GREEN);
         useAll.setOpaque(false);useAll.setFont(new Font("Segoe UI",Font.PLAIN,12));useAll.setForeground(purple);useAll.setToolTipText("Combine all eligible ingredients when suitable, without using all stock.");useAll.addActionListener(e->clearResponse());
         pantry.setSelectedIndex(1); request.setLineWrap(true);request.setWrapStyleWord(true);request.setFont(Theme.BODY_FONT);
@@ -75,9 +97,9 @@ public class AISuggestionsPanel extends JPanel {
         JLabel count=label("1 person",16,purple);count.setHorizontalAlignment(SwingConstants.CENTER);servings.addChangeListener(e->{int n=(Integer)servings.getValue();count.setText(n+(n==1?" person":" people"));});
         servingRow.add(minus,BorderLayout.WEST);servingRow.add(count,BorderLayout.CENTER);servingRow.add(plus,BorderLayout.EAST);
         for(JComboBox<String> combo:java.util.Arrays.asList(meal,cuisine,pantry,mode,audience)) modernCombo(combo);
-        request.setBackground(new Color(248,245,252));request.setBorder(BorderFactory.createEmptyBorder(8,10,8,10));JScrollPane requestScroll=new JScrollPane(request);requestScroll.setBorder(BorderFactory.createLineBorder(new Color(224,212,239)));requestScroll.setPreferredSize(new Dimension(200,78)); styleScrollBar(requestScroll);
-        String[] labels={"Number of servings","Meal type","Preferred cuisine","Cooking flexibility","Special requests (optional)"};
-        JComponent[] fields={servingRow,meal,cuisine,pantry,requestScroll};
+        request.setBackground(new Color(248,245,252));request.setBorder(BorderFactory.createEmptyBorder(8,10,8,10));JScrollPane requestScroll=new JScrollPane(request);requestScroll.setBorder(BorderFactory.createLineBorder(new Color(224,212,239)));requestScroll.setPreferredSize(new Dimension(200,78));requestScroll.setMinimumSize(new Dimension(60,78)); styleScrollBar(requestScroll);
+        String[] labels={"Number of servings","Meal type","Preferred cuisine","Cooking Availability","Additional Shopping Budget","Special requests (optional)"};
+        JComponent[] fields={servingRow,meal,cuisine,pantry,budget,requestScroll};
         JTextArea pantryHint = new JTextArea(
         "Allow salt, sugar, oil, sauces and common spices."
     );
@@ -86,6 +108,7 @@ public class AISuggestionsPanel extends JPanel {
     pantryHint.setFocusable(false);
     pantryHint.setOpaque(false);
     pantryHint.setMargin(new Insets(6, 0, 4, 0));
+    pantryHint.setColumns(1);
     pantryHint.setLineWrap(true);
     pantryHint.setWrapStyleWord(true);
     pantryHint.setFont(new Font("Segoe UI", Font.PLAIN, 12));
@@ -94,7 +117,8 @@ public class AISuggestionsPanel extends JPanel {
     String[] pantryHints = {
         "Use only ingredients from your selected inventory.",
         "Allow salt, sugar, oil, sauces and common spices.",
-        "Allow other ingredients that you may need to buy."
+        "Allow other ingredients that you may need to buy.",
+        "Let AI choose a suitable combination and minimise purchases."
     };
 
     pantry.addActionListener(e -> {
@@ -119,8 +143,11 @@ public class AISuggestionsPanel extends JPanel {
             preferencesPanel.add(pantryHint, pc);
         }
     }
-        JPanel leftContent=transparent(new BorderLayout(0,8));leftContent.add(controls,BorderLayout.NORTH); ingredients.setLayout(new BoxLayout(ingredients,BoxLayout.Y_AXIS)); ingredients.setBackground(Color.WHITE);
-        leftContent.add(ingredients,BorderLayout.CENTER); JScrollPane leftScroll=new JScrollPane(leftContent);leftScroll.setBorder(BorderFactory.createEmptyBorder());leftScroll.getViewport().setBackground(Color.WHITE);leftScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);leftScroll.getVerticalScrollBar().setUnitIncrement(16);leftScroll.getVerticalScrollBar().setPreferredSize(new Dimension(9,0));left.add(leftScroll,BorderLayout.CENTER); styleScrollBar(leftScroll);
+        modernCombo(budget); syncBudget();
+        budget.addActionListener(e->{if(!syncingBudget){purchaseBudget=budget.getSelectedIndex();clearResponse();}});
+        pantry.addActionListener(e->syncBudget());
+        JPanel leftContent=new WidthTrackingPanel(); leftContent.setOpaque(false);leftContent.add(controls,BorderLayout.NORTH); ingredients.setLayout(new BoxLayout(ingredients,BoxLayout.Y_AXIS)); ingredients.setBackground(Color.WHITE);
+        leftContent.add(ingredients,BorderLayout.CENTER); modernCombo(wastePeriod); setupWasteOptions(); wastePeriod.addActionListener(e->{updateControls();clearResponse();refresh();}); JScrollPane leftScroll=new JScrollPane(leftContent);leftScroll.setBorder(BorderFactory.createEmptyBorder());leftScroll.getViewport().setBackground(Color.WHITE);leftScroll.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);leftScroll.getVerticalScrollBar().setUnitIncrement(16);leftScroll.getVerticalScrollBar().setPreferredSize(new Dimension(9,0));left.add(leftScroll,BorderLayout.CENTER); styleScrollBar(leftScroll);
         leftScroll.setViewportBorder(
             BorderFactory.createEmptyBorder(0, 0, 0, 12)
         );
@@ -137,6 +164,30 @@ public class AISuggestionsPanel extends JPanel {
         updateControls(); clearResponse();
         refresh();
     }
+    // Track the viewport width even when a child has a larger preferred width.
+    private static class WidthTrackingPanel extends JPanel implements Scrollable {
+        WidthTrackingPanel(){super(new BorderLayout(0,8));}
+        public Dimension getPreferredScrollableViewportSize(){return getPreferredSize();}
+        public int getScrollableUnitIncrement(Rectangle r,int o,int d){return 16;}
+        public int getScrollableBlockIncrement(Rectangle r,int o,int d){return Math.max(16,r.height-16);}
+        public boolean getScrollableTracksViewportWidth(){return true;}
+        public boolean getScrollableTracksViewportHeight(){return false;}
+    }
+    private void styleAlertAction(JButton b){
+        b.setUI(new javax.swing.plaf.basic.BasicButtonUI(){
+            @Override public void paint(Graphics g,JComponent c){
+                Graphics2D p=(Graphics2D)g.create();
+                p.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+                p.setColor(!b.isEnabled()?new Color(235,235,235):b.getModel().isPressed()?new Color(235,207,133):new Color(255,235,179));
+                p.fillRoundRect(0,0,b.getWidth()-1,b.getHeight()-1,12,12);
+                p.setColor(new Color(235,207,133));p.drawRoundRect(0,0,b.getWidth()-1,b.getHeight()-1,12,12);p.dispose();super.paint(g,c);
+            }
+        });
+        b.setFont(new Font("Segoe UI",Font.BOLD,12));b.setForeground(new Color(135,80,10));
+        b.setOpaque(false);b.setContentAreaFilled(false);b.setBorderPainted(false);b.setFocusPainted(false);
+        b.setBorder(BorderFactory.createEmptyBorder(5,8,5,8));b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setPreferredSize(new Dimension(100,32));
+    }
     private static class FeatureIcon implements Icon {
         private final int type; FeatureIcon(int type){this.type=type;}
         public int getIconWidth(){return 30;} public int getIconHeight(){return 30;}
@@ -150,7 +201,7 @@ public class AISuggestionsPanel extends JPanel {
     private JTextArea area(){JTextArea t=new JTextArea();t.setEditable(false);t.setLineWrap(true);t.setWrapStyleWord(true);t.setFont(Theme.BODY_FONT);t.setMargin(new Insets(12,12,12,12));return t;}
     private JPanel transparent(LayoutManager l){JPanel p=new JPanel(l);p.setOpaque(false);return p;}
     private void modernCombo(JComboBox<String> c){
-        c.setFont(Theme.BODY_FONT);c.setForeground(Theme.TEXT);c.setBackground(new Color(248,245,252));c.setOpaque(false);c.setPreferredSize(new Dimension(220,38));
+        c.setFont(Theme.BODY_FONT);c.setForeground(Theme.TEXT);c.setBackground(new Color(248,245,252));c.setOpaque(false);c.setPreferredSize(new Dimension(220,38));c.setMinimumSize(new Dimension(60,38));
         c.setBorder(BorderFactory.createEmptyBorder(2,9,2,5));
         c.setUI(new javax.swing.plaf.basic.BasicComboBoxUI(){
             @Override public void paint(Graphics g,JComponent comp){Graphics2D p=(Graphics2D)g.create();p.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);p.setColor(new Color(248,245,252));p.fillRoundRect(0,0,comp.getWidth()-1,comp.getHeight()-1,14,14);p.setColor(new Color(224,212,239));p.drawRoundRect(0,0,comp.getWidth()-1,comp.getHeight()-1,14,14);p.dispose();super.paint(g,comp);}
@@ -164,13 +215,23 @@ public class AISuggestionsPanel extends JPanel {
     public boolean isIdle(){return generate.isEnabled();}
     public void resetResponse(){clearResponse();copyText="";}
     private void clearResponse(){saveRecipe.setEnabled(false); cooked.setEnabled(false); activePlan=null;responseScroll.setViewportView(result);status.setText("Ready - response source shown after generation");status.setForeground(purple);result.setText("Click Generate to receive suggestions.\n\nOnline responses are labelled ILMU online. Offline rules are not GenAI.");copy.setEnabled(false);regenerate.setEnabled(false);}
-    private void updateControls(){int f=feature.getSelectedIndex();saveRecipe.setVisible(f==0); cooked.setVisible(f==0);boolean idle=generate.isEnabled();preferencesPanel.setVisible(f==0);for(JComponent c:new JComponent[]{servings,minus,plus,meal,cuisine,pantry,request})c.setEnabled(idle&&f==0);audience.setVisible(f==2);audienceLabel.setVisible(f==2);useAll.setVisible(f==0);useAll.setEnabled(idle&&f==0);mode.setVisible(f==0);modeLabel.setVisible(f==0);audience.setEnabled(idle&&f==2);mode.setEnabled(idle&&f==0);generate.setText(new String[]{"Generate Recipe","Generate Advice","Generate Message"}[f]);responseTitle.setText(new String[]{"Generated Recipe","Personalised Waste Advice","Community Sharing Message"}[f]);sectionTitle.setText(new String[]{"Available ingredients","Waste summary - 7 days","Available surplus food"}[f]);Color[] bg={Theme.LIGHT_GREEN,Theme.LIGHT_ORANGE,Theme.LIGHT_BLUE};Color[] fg={Theme.GREEN,new Color(160,105,0),Theme.BLUE};for(int i=0;i<3;i++){tabs[i].setEnabled(idle);tabs[i].setBackground(bg[i]);tabs[i].setForeground(fg[i]);tabs[i].setBorder(BorderFactory.createEmptyBorder(8,12,8,12));}revalidate();repaint();}
+    private void updateControls(){int f=feature.getSelectedIndex();saveRecipe.setVisible(f==0||f==1);saveRecipe.setText(f==1?"Save Response":"Save Recipe"); cooked.setVisible(f==0);boolean idle=generate.isEnabled();preferencesPanel.setVisible(f==0);wastePeriod.setVisible(f==1);wastePeriod.setEnabled(idle&&f==1);for(JComponent c:new JComponent[]{patterns,includeStock,money,wasteRequest})c.setEnabled(idle&&f==1);compare.setEnabled(idle&&f==1&&wasteDays()!=0);for(JComponent c:new JComponent[]{servings,minus,plus,meal,cuisine,pantry,request})c.setEnabled(idle&&f==0);audience.setVisible(f==2);audienceLabel.setVisible(f==2);useAll.setVisible(false);useAll.setEnabled(idle&&f==0);mode.setVisible(f==0);modeLabel.setVisible(f==0);audience.setEnabled(idle&&f==2);mode.setEnabled(idle&&f==0);generate.setText(new String[]{"Generate Recipe","Generate Personalised Advice","Generate Message"}[f]);responseTitle.setText(new String[]{"Generated Recipe","Personalised Waste Advice","Community Sharing Message"}[f]);syncBudget();for(JComponent c:preferredControls)c.setEnabled(idle&&f==0);sectionTitle.setText(new String[]{"Preferred Ingredients","Waste summary - "+wastePeriod.getSelectedItem(),"Available surplus food"}[f]);Color[] bg={Theme.LIGHT_GREEN,Theme.LIGHT_ORANGE,Theme.LIGHT_BLUE};Color[] fg={Theme.GREEN,new Color(160,105,0),Theme.BLUE};for(int i=0;i<3;i++){tabs[i].setEnabled(idle);tabs[i].setBackground(bg[i]);tabs[i].setForeground(fg[i]);tabs[i].setBorder(BorderFactory.createEmptyBorder(8,12,8,12));}revalidate();repaint();}
     private void tile(String title,String detail,Color bg,Color fg){RoundedPanel p=panel(bg);p.setLayout(new BorderLayout(0,4));p.setBorder(BorderFactory.createEmptyBorder(9,12,12,12));p.add(label(title,14,fg),BorderLayout.NORTH);JTextArea text=area();text.setText(detail);text.setMargin(new Insets(0,0,0,0));text.setOpaque(false);text.setRows(2);p.add(text,BorderLayout.CENTER);p.setAlignmentX(Component.LEFT_ALIGNMENT);p.setMaximumSize(new Dimension(Integer.MAX_VALUE,90));ingredients.add(p);ingredients.add(Box.createVerticalStrut(7));}
-    public void refresh(){ingredients.removeAll();int f=feature.getSelectedIndex();if(f==1){try{waste.WasteTracker t=waste.snapshotWaste();long used=0,lost=0;double cost=0;java.time.LocalDate today=java.time.LocalDate.now();for(int i=0;i<t.getCount();i++){waste.UsageRecord r=t.getRecord(i);java.time.LocalDate d=java.time.LocalDate.parse(r.getDate());if(d.isBefore(today.minusDays(6))||d.isAfter(today))continue;if(r instanceof waste.WastedRecord){lost+=r.getQuantity();cost+=((waste.WastedRecord)r).getPrice()*r.getQuantity();}else used+=r.getQuantity();}tile("Food consumed",used+" units",Theme.LIGHT_GREEN,Theme.GREEN);tile("Food wasted",lost+" units",Theme.LIGHT_RED,Theme.RED);tile("Estimated loss",String.format("RM %.2f",cost),Theme.LIGHT_ORANGE,new Color(160,105,0));}catch(Exception e){tile("Waste summary unavailable","Check waste records.",Theme.LIGHT_RED,Theme.RED);}}else{FoodItem[] selected=RecipeFeature.eligibleLots(snapshot(),f==2?RecipeFeature.Mode.SOON:selectedMode());int count=0;for(FoodItem item:selected){if(f==2&&count>=3)break;boolean soon="Expiring Soon".equals(item.getStatus());tile(item.getName(),item.getQuantity()+" units | "+item.getDaysUntilExpiry()+" day(s) left\n"+item.getStatus(),soon?Theme.LIGHT_ORANGE:Theme.LIGHT_GREEN,soon?new Color(160,105,0):Theme.GREEN);count++;}if(count==0)tile("No eligible ingredients","Add in-date food to your inventory.",Theme.LIGHT_BLUE,Theme.BLUE);}ingredients.revalidate();ingredients.repaint();}
+    public void refresh(){ingredients.removeAll();preferredControls.clear();int f=feature.getSelectedIndex();if(f==1){try{java.time.LocalDate today=java.time.LocalDate.now();WasteAnalysis a=WasteAnalysis.analyse(waste.snapshotWaste(),wasteDays()==0?null:today.minusDays(wasteDays()-1L),today);
+        JPanel grid=transparent(new GridLayout(2,2,7,7));grid.setAlignmentX(Component.LEFT_ALIGNMENT);grid.setMaximumSize(new Dimension(Integer.MAX_VALUE,150));
+        String[] titles={"Food consumed","Food wasted","Waste rate","Estimated loss"};String[] values={a.used+" units",a.wasted+" units",String.format(java.util.Locale.ROOT,"%.1f%%",a.rate()),"RM "+a.loss.setScale(2,java.math.RoundingMode.HALF_UP)};
+        Color[] bg={Theme.LIGHT_GREEN,Theme.LIGHT_RED,Theme.LIGHT_BLUE,Theme.LIGHT_ORANGE};Color[] fg={Theme.GREEN,Theme.RED,Theme.BLUE,new Color(160,105,0)};
+        for(int i=0;i<4;i++){RoundedPanel card=panel(bg[i]);card.setLayout(new GridLayout(2,1));card.setBorder(BorderFactory.createEmptyBorder(8,8,8,8));card.add(label(titles[i],12,fg[i]));card.add(label(values[i],16,fg[i]));grid.add(card);}ingredients.add(grid);ingredients.add(Box.createVerticalStrut(10));
+        }catch(Exception e){tile("Waste summary unavailable","Check waste records.",Theme.LIGHT_RED,Theme.RED);}wasteOptions.setAlignmentX(Component.LEFT_ALIGNMENT);wasteOptions.setMaximumSize(new Dimension(Integer.MAX_VALUE,wasteOptions.getPreferredSize().height));ingredients.add(wasteOptions);ingredients.add(Box.createVerticalGlue());}else{FoodItem[] selected=RecipeFeature.eligibleLots(snapshot(),f==2?RecipeFeature.Mode.SOON:selectedMode());int count=0;if(f==0){java.util.Set<String> eligible=new java.util.LinkedHashSet<>();for(FoodItem item:selected)eligible.add(foodKey(item));preferred.retainAll(eligible);JPanel actions=transparent(new GridLayout(1,2,6,0));JButton all=new JButton("Select All"),none=new JButton("Clear All");styleAlertAction(all);styleAlertAction(none);actions.add(all);actions.add(none);actions.setAlignmentX(Component.LEFT_ALIGNMENT);actions.setMaximumSize(new Dimension(Integer.MAX_VALUE,32));ingredients.add(actions);preferredControls.add(all);preferredControls.add(none);all.addActionListener(e->{preferred.addAll(eligible);clearResponse();refresh();});none.addActionListener(e->{preferred.clear();clearResponse();refresh();});JLabel hint=label("<html>Select required foods, or leave empty for AI to choose.</html>",12,purple);hint.setAlignmentX(Component.LEFT_ALIGNMENT);ingredients.add(hint);}for(FoodItem item:selected){if(f==2&&count>=3)break;boolean soon="Expiring Soon".equals(item.getStatus());if(f==0)preferredTile(item,soon);else tile(item.getName(),item.getQuantity()+" units | "+item.getDaysUntilExpiry()+" day(s) left\n"+item.getStatus(),soon?Theme.LIGHT_ORANGE:Theme.LIGHT_GREEN,soon?new Color(160,105,0):Theme.GREEN);count++;}if(count==0)tile("No eligible ingredients","Add in-date food to your inventory.",Theme.LIGHT_BLUE,Theme.BLUE);}for(JComponent c:preferredControls)c.setEnabled(generate.isEnabled()&&f==0);ingredients.revalidate();ingredients.repaint();}
+    private void preferredTile(FoodItem item,boolean soon){
+        Color fg=soon?new Color(160,105,0):Theme.GREEN;RoundedPanel p=panel(soon?Theme.LIGHT_ORANGE:Theme.LIGHT_GREEN);p.setLayout(new BorderLayout(0,4));p.setBorder(BorderFactory.createEmptyBorder(9,12,12,12));
+        String key=foodKey(item);JCheckBox check=new JCheckBox(item.getName(),preferred.contains(key));check.setOpaque(false);check.setFont(Theme.BODY_FONT);check.setForeground(fg);check.addActionListener(e->{if(check.isSelected())preferred.add(key);else preferred.remove(key);clearResponse();refresh();});preferredControls.add(check);p.add(check,BorderLayout.NORTH);
+        JTextArea detail=area();detail.setText(item.getQuantity()+" units | "+item.getDaysUntilExpiry()+" day(s) left\n"+item.getStatus());detail.setOpaque(false);detail.setRows(2);p.add(detail,BorderLayout.CENTER);p.setAlignmentX(Component.LEFT_ALIGNMENT);p.setMaximumSize(new Dimension(Integer.MAX_VALUE,90));ingredients.add(p);ingredients.add(Box.createVerticalStrut(7));
+    }
     private void generate(){
         saveRecipe.setEnabled(false); cooked.setEnabled(false); activePlan=null;
         refresh(); responseScroll.setViewportView(result); final AIFeature task;
-        try {switch(feature.getSelectedIndex()){case 1:task=new WasteAdviceFeature(waste.snapshotWaste());break;case 2:ShareMessageFeature share=new ShareMessageFeature(snapshot());share.setAudience(audience.getSelectedIndex()+1);task=share;break;default:servings.commitEdit();task=new RecipeFeature(snapshot(),selectedMode(),new RecipePreferences((Integer)servings.getValue(),(String)meal.getSelectedItem(),(String)cuisine.getSelectedItem(),RecipePreferences.Pantry.values()[pantry.getSelectedIndex()],request.getText()),useAll.isSelected());}}
+        try {switch(feature.getSelectedIndex()){case 1:task=new WasteCoachFeature(waste.snapshotWaste(),wasteDays(),patterns.isSelected(),includeStock.isSelected()?snapshot():null,money.isSelected(),compare.isSelected(),wasteRequest.getText());break;case 2:ShareMessageFeature share=new ShareMessageFeature(snapshot());share.setAudience(audience.getSelectedIndex()+1);task=share;break;default:servings.commitEdit();task=new RecipeFeature(snapshot(),selectedMode(),new RecipePreferences((Integer)servings.getValue(),(String)meal.getSelectedItem(),(String)cuisine.getSelectedItem(),RecipePreferences.Pantry.values()[pantry.getSelectedIndex()],request.getText(),selectedBudget(),preferred),false);}}
         catch(Exception ex){status.setText("Cannot prepare data");result.setText(ex.getMessage());return;}
         generate.setEnabled(false);feature.setEnabled(false);audience.setEnabled(false);mode.setEnabled(false);copy.setEnabled(false);regenerate.setEnabled(false);updateControls();progress.setVisible(true);progress.setIndeterminate(true);status.setForeground(purple);status.setText("Generating... please wait");result.setText("Preparing response...");
         new SwingWorker<String,Void>() {
@@ -189,6 +250,8 @@ public class AISuggestionsPanel extends JPanel {
                             System.err.println("Recipe validation: "+invalid.getMessage());
                             showRecipeError();
                         }
+                    } else if(task instanceof WasteCoachFeature) {
+                        showWasteCoach((WasteCoachFeature)task,text);
                     } else {
                         formatResponse(text); copyText=result.getText(); copy.setEnabled(true);
                     }
@@ -272,6 +335,84 @@ public class AISuggestionsPanel extends JPanel {
         }
         card.add(rows,BorderLayout.CENTER);card.setAlignmentX(Component.LEFT_ALIGNMENT);card.setMaximumSize(new Dimension(Integer.MAX_VALUE,card.getPreferredSize().height));stack.add(card);stack.add(Box.createVerticalStrut(9));
     }
+    private final class AdviceIcon implements Icon {
+        private final String kind; AdviceIcon(String k){kind=k;}
+        public int getIconWidth(){return 26;} public int getIconHeight(){return 26;}
+        public void paintIcon(Component c,Graphics g,int x,int y){Graphics2D d=(Graphics2D)g.create();d.translate(x,y);d.setColor(purple);d.setStroke(new BasicStroke(1.8f));d.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
+        switch(kind){case "SPARKLE":d.drawPolygon(new int[]{12,15,23,15,12,9,1,9},new int[]{1,9,12,15,23,15,12,9},8);break;case "FOOD":d.drawRoundRect(3,8,20,15,4,4);d.drawLine(3,13,23,13);d.drawLine(8,8,8,4);d.drawLine(18,8,18,4);d.drawLine(8,4,18,4);break;case "SHOP":d.drawLine(2,4,5,4);d.drawLine(5,4,9,17);d.drawLine(9,17,21,17);d.drawLine(21,17,24,7);d.drawLine(6,7,24,7);d.drawOval(9,20,3,3);d.drawOval(19,20,3,3);break;case "EXPIRY":d.drawRoundRect(3,5,20,18,4,4);d.drawLine(3,11,23,11);d.drawLine(8,2,8,8);d.drawLine(18,2,18,8);break;case "STORAGE":d.drawRoundRect(5,2,16,22,3,3);d.drawLine(5,10,21,10);d.drawLine(9,5,9,8);d.drawLine(9,13,9,17);break;case "MEALS":d.drawRoundRect(4,10,18,12,4,4);d.drawLine(2,10,24,10);d.drawLine(10,6,16,6);d.drawLine(13,6,13,10);break;case "MONEY":d.drawRoundRect(3,6,20,15,4,4);d.drawOval(10,9,6,8);break;default:d.drawRoundRect(5,4,16,20,3,3);d.drawLine(9,10,17,10);d.drawLine(9,15,17,15);d.drawLine(9,19,15,19);}
+        d.dispose();}
+    }
+    // Width-aware layout for waste advice. Measure wrapped text before assigning row heights.
+    private int wasteWidth(){return Math.max(120,responseScroll.getViewport().getWidth()-18);}
+    private JTextArea wasteText(String value, Font font, Color color){
+        JTextArea t=area();t.setText(value);t.setFont(font);t.setForeground(color);
+        t.setOpaque(false);t.setBorder(null);t.setMargin(new Insets(0,0,0,0));return t;
+    }
+    private int wrappedHeight(JTextArea t,int width){
+        t.setSize(Math.max(1,width),Short.MAX_VALUE);return t.getPreferredSize().height;
+    }
+    private JPanel wasteAdviceRow(WasteAdvicePlan.Tip tip){
+        JTextArea title=wasteText(tip.title,new Font("Segoe UI",Font.BOLD,16),purple);
+        JTextArea detail=wasteText(tip.detail,Theme.BODY_FONT,Theme.TEXT);
+        RoundedPanel icon=panel(Color.WHITE);icon.setLayout(new BorderLayout());
+        icon.add(new JLabel(new AdviceIcon(tip.category),SwingConstants.CENTER));
+        JPanel row=new JPanel(null){
+            private int textWidth(int width){return Math.max(1,width-64);}
+            @Override public Dimension getPreferredSize(){int w=Math.max(80,wasteWidth()-32);int tw=textWidth(w);return new Dimension(w,Math.max(50,wrappedHeight(title,tw)+4+wrappedHeight(detail,tw)+4));}
+            @Override public Dimension getMaximumSize(){return new Dimension(Integer.MAX_VALUE,getPreferredSize().height);}
+            @Override public void doLayout(){int tw=textWidth(getWidth());int th=wrappedHeight(title,tw);int dh=wrappedHeight(detail,tw);icon.setBounds(0,0,52,getHeight());title.setBounds(64,0,tw,th);detail.setBounds(64,th+4,tw,dh);icon.doLayout();}
+        };row.setOpaque(false);row.add(icon);row.add(title);row.add(detail);row.setAlignmentX(Component.LEFT_ALIGNMENT);return row;
+    }
+    private void invalidateWasteTree(Component c){if(c instanceof Container)for(Component child:((Container)c).getComponents())invalidateWasteTree(child);c.invalidate();}
+    private void showWasteCoach(WasteCoachFeature task,String text){
+        JPanel cards=new JPanel(new GridBagLayout());cards.setBackground(new Color(250,248,253));
+        JPanel stack=new JPanel(){@Override public Dimension getPreferredSize(){Dimension d=super.getPreferredSize();d.width=Math.max(100,responseScroll.getViewport().getWidth()-20);return d;}};
+        stack.setOpaque(false);stack.setLayout(new BoxLayout(stack,BoxLayout.Y_AXIS));
+        Color lavender=new Color(237,228,250); WasteAnalysis a=task.current();
+        String summary=task.period()+"\nConsumed: "+a.used+" units   |   Wasted: "+a.wasted+" units\nRecorded waste rate: "+(a.records==0?"No data":String.format(java.util.Locale.ROOT,"%.1f%%",a.rate()));
+        if(task.money())summary+="\nRecorded loss: RM "+a.loss.setScale(2,java.math.RoundingMode.HALF_UP);
+        if(a.records==0)summary+="\nNo records in this period. Log food usage and waste.";
+        else if(a.used==0)summary+="\nNo consumption logged; this rate describes recorded quantities only.";
+        StringBuilder plain=new StringBuilder(status.getText()+"\n"+summary+"\n");
+        RoundedPanel overviewCard=panel(lavender); overviewCard.setLayout(new BorderLayout(0,8));
+        overviewCard.add(label("Your Waste Summary",18,purple),BorderLayout.NORTH);
+        JPanel summaryBody=transparent(new BorderLayout(0,8)); summaryBody.add(label("Analysis period: "+task.period(),13,purple),BorderLayout.NORTH);
+        JPanel stats=transparent(new GridLayout(2,2,8,8));
+        String most=a.wastedByFood.entrySet().stream().max(java.util.Map.Entry.comparingByValue()).map(java.util.Map.Entry::getKey).orElse("None");
+        String[] names={"Food consumed","Food wasted","Recorded waste rate",task.patterns()?"Most wasted food":"Recorded entries"};
+        String[] vals={a.used+" units",a.wasted+" units",a.records==0?"No data":String.format(java.util.Locale.ROOT,"%.1f%%",a.rate()),task.patterns()?most:Integer.toString(a.records)};
+        Color[] tones={Theme.GREEN,Theme.RED,Theme.RED,purple};
+        for(int k=0;k<4;k++){RoundedPanel cell=panel(Color.WHITE);cell.setLayout(new BorderLayout(0,4));cell.add(label(names[k],12,purple),BorderLayout.NORTH);cell.add(label("<html>"+safe(vals[k])+"</html>",20,tones[k]),BorderLayout.CENTER);stats.add(cell);}
+        summaryBody.add(stats,BorderLayout.CENTER);JTextArea summaryNote=area();summaryNote.setOpaque(false);summaryNote.setMargin(new Insets(0,0,0,0));summaryNote.setText(a.records==0?"No records in this period. Log food usage and waste.":a.used==0?"No food consumption has been logged. The recorded waste rate describes logged quantities only.":"Based on recorded food consumption and waste.");summaryBody.add(summaryNote,BorderLayout.SOUTH);overviewCard.add(summaryBody,BorderLayout.CENTER);stack.add(overviewCard);stack.add(Box.createVerticalStrut(9));
+        if(task.patterns()){
+            String detail="Wasted by food: "+a.wastedByFood+"\nWaste reasons: "+a.wastedByReason;
+            recipeCard(stack,"Waste Patterns",detail,Theme.LIGHT_ORANGE,new Color(160,105,0));plain.append(detail).append("\n");
+        }
+        if(task.money()){
+            StringBuilder loss=new StringBuilder();a.lossByFood.forEach((name,value)->loss.append(name).append(": RM ").append(value.setScale(2,java.math.RoundingMode.HALF_UP)).append("\n"));
+            String detail=loss.length()==0?"No recorded losses.":loss.toString();recipeCard(stack,"Financial Loss Analysis",detail,Theme.LIGHT_ORANGE,new Color(160,105,0));plain.append(detail).append("\n");
+        }
+        WasteAnalysis prev=task.previous();if(prev!=null){String detail=prev.records==0||a.records==0?"Insufficient recorded data for comparison.":String.format(java.util.Locale.ROOT,"Previous: %d wasted units (%.1f%%)\nCurrent: %d wasted units (%.1f%%)",prev.wasted,prev.rate(),a.wasted,a.rate());recipeCard(stack,"Previous Period Comparison",detail,Theme.LIGHT_BLUE,Theme.BLUE);plain.append(detail).append("\n");}
+        FoodItem[] stock=task.stock();if(stock!=null){
+            JLabel inventoryHeading=label("Current Inventory Analysis",18,Theme.DARK_GREEN);inventoryHeading.setAlignmentX(Component.LEFT_ALIGNMENT);stack.add(inventoryHeading);stack.add(Box.createVerticalStrut(8));
+            java.util.Arrays.sort(stock,Comparator.comparing(FoodItem::getExpiryDate));int count=0;
+            for(FoodItem f:stock)if(f.getQuantity()>0&&f.getDaysUntilExpiry()>=0){count++;boolean soon="Expiring Soon".equals(f.getStatus());Color tone=soon?new Color(160,105,0):Theme.GREEN;RoundedPanel item=panel(soon?Theme.LIGHT_ORANGE:Theme.LIGHT_GREEN);item.setLayout(new BorderLayout(10,0));JPanel left=transparent(new GridLayout(2,1));left.add(label("<html>"+safe(f.getName())+"</html>",16,Theme.TEXT));left.add(label(f.getQuantity()+" units available",13,tone));item.add(new JLabel(new AdviceIcon("FOOD")),BorderLayout.WEST);item.add(left,BorderLayout.CENTER);JPanel right=transparent(new GridLayout(2,1));right.add(label(f.getDaysUntilExpiry()+" days left",14,tone));right.add(label(soon?"Use first":"Fresh",12,tone));item.add(right,BorderLayout.EAST);stack.add(item);stack.add(Box.createVerticalStrut(8));plain.append(f.getName()).append(": ").append(f.getQuantity()).append(" units | ").append(f.getDaysUntilExpiry()).append(" days left\n");}
+            if(count==0)recipeCard(stack,"Inventory","No in-date inventory.",Theme.LIGHT_GREEN,Theme.GREEN);
+        }
+        try{
+            String body=text.substring(text.indexOf('\n')+1);if(!text.startsWith("ILMU online")){int start=body.indexOf("TIP|");if(start>=0)body=body.substring(start);}
+            WasteAdvicePlan plan;
+            try{plan=WasteAdvicePlan.parse(body);}catch(IllegalArgumentException invalid){plan=task.fallbackPlan();status.setText("Local rules | AI response format could not be read");status.setForeground(new Color(160,105,0));plain.insert(0,"Local rules fallback (not GenAI)\n");}
+            RoundedPanel advice=new RoundedPanel(lavender,24){@Override public Dimension getMaximumSize(){return new Dimension(Integer.MAX_VALUE,getPreferredSize().height);}};advice.setBorder(BorderFactory.createEmptyBorder(16,16,20,16));advice.setLayout(new BoxLayout(advice,BoxLayout.Y_AXIS));JPanel adviceHeading=transparent(new BorderLayout(6,0));adviceHeading.add(new JLabel(new AdviceIcon("SPARKLE")),BorderLayout.WEST);JLabel adviceTitle=label("AI Waste Advice",18,purple);adviceTitle.setHorizontalAlignment(SwingConstants.LEFT);adviceHeading.add(adviceTitle,BorderLayout.CENTER);adviceHeading.setAlignmentX(Component.LEFT_ALIGNMENT);adviceHeading.setMaximumSize(new Dimension(Integer.MAX_VALUE,adviceHeading.getPreferredSize().height));advice.add(adviceHeading);advice.add(Box.createVerticalStrut(8));JTextArea intro=area();intro.setOpaque(false);intro.setMargin(new Insets(0,0,0,0));intro.setText("Based on your selected analysis, here are ways to reduce future waste.");intro.setAlignmentX(Component.LEFT_ALIGNMENT);advice.add(intro);
+            for(WasteAdvicePlan.Tip tip:plan.tips){advice.add(Box.createVerticalStrut(12));advice.add(wasteAdviceRow(tip));plain.append(tip.title).append("\n").append(tip.detail).append("\n");}stack.add(advice);stack.add(Box.createVerticalStrut(9));
+            recipeCard(stack,"Your Next Action",plan.next,Theme.LIGHT_GREEN,Theme.GREEN);plain.append("Next action: ").append(plan.next);saveRecipe.setEnabled(true);
+        }catch(IllegalArgumentException ex){String note="The response did not match the expected advice format. Please regenerate. Your recorded statistics are shown above.";recipeCard(stack,"Advice format unavailable",note,Theme.LIGHT_ORANGE,new Color(160,105,0));plain.append(note);status.setText("Advice format unavailable - regenerate");status.setForeground(new Color(160,105,0));}
+        for(Component child:stack.getComponents())if(child instanceof JPanel){JPanel card=(JPanel)child;card.setAlignmentX(Component.LEFT_ALIGNMENT);if(card.getLayout() instanceof BoxLayout)continue;card.setMaximumSize(new Dimension(Integer.MAX_VALUE,card.getPreferredSize().height));}
+        JLabel exportSource=label(status.getText(),13,status.getForeground());exportSource.setAlignmentX(Component.LEFT_ALIGNMENT);stack.add(exportSource,0);
+        copyText=plain.toString();copy.setEnabled(true);
+        GridBagConstraints c=new GridBagConstraints();c.gridx=0;c.gridy=0;c.weightx=1;c.fill=GridBagConstraints.HORIZONTAL;c.anchor=GridBagConstraints.NORTH;c.insets=new Insets(8,8,8,8);cards.add(stack,c);c.gridy=1;c.weighty=1;cards.add(Box.createGlue(),c);responseScroll.setViewportView(cards);responseScroll.getViewport().setViewPosition(new Point(0,0));
+        final java.awt.event.ComponentAdapter resize=new java.awt.event.ComponentAdapter(){@Override public void componentResized(java.awt.event.ComponentEvent e){if(responseScroll.getViewport().getView()!=cards){responseScroll.getViewport().removeComponentListener(this);return;}invalidateWasteTree(cards);cards.revalidate();cards.repaint();}};responseScroll.getViewport().addComponentListener(resize);
+    }
     private void showPlan(RecipePlan p){
         JPanel cards=new JPanel(new GridBagLayout());cards.setBackground(new Color(250,248,253));
         JPanel stack=new JPanel(){@Override public Dimension getPreferredSize(){Dimension d=super.getPreferredSize();d.width=Math.max(100,responseScroll.getViewport().getWidth()-20);return d;}};stack.setOpaque(false);stack.setLayout(new BoxLayout(stack,BoxLayout.Y_AXIS));
@@ -303,17 +444,23 @@ public class AISuggestionsPanel extends JPanel {
         }
         ingredientListCard(stack,"From Your Inventory",inventoryRows,"No inventory ingredients required.","Check package sizes before cooking.",Theme.LIGHT_ORANGE,new Color(160,105,0),plain);
         ingredientListCard(stack,"Seasonings & Condiments",p.pantry,"No additional seasonings needed for this recipe.","Check availability before cooking.",Theme.LIGHT_BLUE,Theme.BLUE,plain);
-        ingredientListCard(stack,"Extra Groceries",p.extra,"No extra groceries needed for this recipe.","Check before buying.",new Color(237,228,250),purple,plain);
+        java.util.List<String> pricedGroceries=new ArrayList<>();
+        for(String item:p.extra){String key=item.split(",",2)[0].trim().toLowerCase(java.util.Locale.ROOT);pricedGroceries.add(item+" | RM "+p.prices.get(key).setScale(2).toPlainString());}
+        ingredientListCard(stack,"Extra Groceries",pricedGroceries,"No extra groceries needed for this recipe.","Check before buying.",new Color(237,228,250),purple,plain);
+        String cost="RM "+p.additionalCost().setScale(2).toPlainString()+" (AI estimate; actual prices may vary. Assumed seasonings excluded.)";
+        recipeCard(stack,"Estimated Additional Cost",cost,Theme.LIGHT_ORANGE,new Color(160,105,0));plain.append("\nEstimated Additional Cost: ").append(cost);
         if(unused.length()>0){String reminder="Still expiring soon: "+unused+". Consider these for your next meal, before their expiry date if safely stored.";recipeCard(stack,"Food-saving reminder",reminder,Theme.LIGHT_ORANGE,new Color(160,105,0));plain.append("\n").append(reminder);}
         int i=0;for(String step:p.steps){recipeCard(stack,"Step "+(++i),step,Color.WHITE,purple);plain.append("\n").append(i).append(". ").append(step);}
         recipeCard(stack,"Food-saving tip",p.tip,Theme.LIGHT_ORANGE,new Color(160,105,0));plain.append("\nTip: ").append(p.tip);copyText=plain.toString();
         GridBagConstraints c=new GridBagConstraints();c.gridx=0;c.gridy=0;c.weightx=1;c.fill=GridBagConstraints.HORIZONTAL;c.anchor=GridBagConstraints.NORTH;c.insets=new Insets(8,8,8,8);cards.add(stack,c);c.gridy=1;c.weighty=1;cards.add(Box.createGlue(),c);responseScroll.setViewportView(cards);responseScroll.getViewport().setViewPosition(new Point(0,0));
     }
+    private String exportName(){return feature.getSelectedIndex()==1?"Waste-Advice":"Recipe";}
+    private String exportTitle(){return feature.getSelectedIndex()==1?"Save Response":"Save Recipe";}
     private void chooseRecipeFormat() {
         if (!saveRecipe.isEnabled() || copyText.trim().isEmpty()) return;
         Object[] options = {"PNG image", "PDF document", "Cancel"};
         int choice = JOptionPane.showOptionDialog(this, "Choose your preferred file format.",
-                "Save Recipe", JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
+                exportTitle(), JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
                 null, options, options[1]);
         if (choice == 0) saveRecipeImage();
         if (choice == 1) saveRecipePdf();
@@ -323,10 +470,10 @@ public class AISuggestionsPanel extends JPanel {
     private java.awt.image.BufferedImage captureRecipeCards() throws java.io.IOException {
         Component view = responseScroll.getViewport().getView();
         if (!(view instanceof JPanel) || !saveRecipe.isEnabled())
-            throw new java.io.IOException("Generate a verified recipe first.");
+            throw new java.io.IOException("Generate a valid response first.");
         int w = view.getWidth(), h = view.getHeight();
         if (w <= 0 || h <= 0 || h > 30000 || (long)w*h > 40000000L)
-            throw new java.io.IOException("Recipe size is not suitable for export.");
+            throw new java.io.IOException("Response size is not suitable for export.");
         java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(w,h,java.awt.image.BufferedImage.TYPE_INT_RGB);
         Graphics2D g = image.createGraphics();
         try {
@@ -341,7 +488,7 @@ public class AISuggestionsPanel extends JPanel {
         try {
             final java.awt.image.BufferedImage image = captureRecipeCards();
             java.awt.print.PrinterJob job = java.awt.print.PrinterJob.getPrinterJob();
-            job.setJobName("ExpiryHero-Recipe");
+            job.setJobName("ExpiryHero-"+exportName());
             java.awt.print.PageFormat page = job.defaultPage();
             java.awt.print.Paper paper = new java.awt.print.Paper();
             paper.setSize(595.28,841.89); paper.setImageableArea(36,36,523.28,769.89);
@@ -375,7 +522,7 @@ public class AISuggestionsPanel extends JPanel {
                 try {
                     g.translate(pf.getImageableX(),pf.getImageableY());
                     g.setColor(Color.DARK_GRAY); g.setFont(new Font("Segoe UI",Font.PLAIN,9));
-                    g.drawString("ExpiryHero AI | Recipe  -  Page "+(index+1),0,10);
+                    g.drawString("ExpiryHero AI | "+exportName()+"  -  Page "+(index+1),0,10);
                     g.translate(0,20); g.scale(scale,scale);
                     g.drawImage(image,0,0,image.getWidth(),end-start,0,start,image.getWidth(),end,null);
                 } finally {g.dispose();}
@@ -384,28 +531,28 @@ public class AISuggestionsPanel extends JPanel {
             JOptionPane.showMessageDialog(this,"Select Microsoft Print to PDF, then click Print and choose a file name.");
             if(job.printDialog()) job.print();
         } catch(Exception ex) {
-            JOptionPane.showMessageDialog(this,"Could not save PDF: "+ex.getMessage(),"Save Recipe",JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this,"Could not save PDF: "+ex.getMessage(),exportTitle(),JOptionPane.ERROR_MESSAGE);
         }
     }
 
     private void saveRecipeImage() {
         if (!saveRecipe.isEnabled() || copyText.trim().isEmpty()) return;
         JFileChooser chooser = new JFileChooser();
-        chooser.setDialogTitle("Save recipe as PNG");
+        chooser.setDialogTitle(exportTitle()+" as PNG");
         chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("PNG image", "png"));
         chooser.setAcceptAllFileFilterUsed(false);
-        chooser.setSelectedFile(new java.io.File("ExpiryHero-Recipe.png"));
+        chooser.setSelectedFile(new java.io.File("ExpiryHero-"+exportName()+".png"));
         if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) return;
         java.io.File file = chooser.getSelectedFile();
         if (!file.getName().toLowerCase(java.util.Locale.ROOT).endsWith(".png"))
             file = new java.io.File(file.getPath()+".png");
-        if (file.exists() && JOptionPane.showConfirmDialog(this,"Replace existing image?","Save recipe",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION) return;
+        if (file.exists() && JOptionPane.showConfirmDialog(this,"Replace existing image?",exportTitle(),JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION) return;
         try {
             if (!javax.imageio.ImageIO.write(captureRecipeCards(),"png",file))
                 throw new java.io.IOException("PNG writer unavailable.");
-            JOptionPane.showMessageDialog(this,"Recipe image saved successfully.");
+            JOptionPane.showMessageDialog(this,"Response image saved successfully.");
         } catch(Exception ex) {
-            JOptionPane.showMessageDialog(this,"Could not save recipe: "+ex.getMessage(),"Save Recipe",JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this,"Could not save response: "+ex.getMessage(),exportTitle(),JOptionPane.ERROR_MESSAGE);
         }
     }
 
