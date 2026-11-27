@@ -9,6 +9,8 @@ package expiryhero.gui;
  */
 import expiryhero.model.FoodItem;
 import expiryhero.model.InventoryManager;
+import expiryhero.storage.InventoryFileManager;
+import java.io.IOException;
 import java.awt.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -17,6 +19,8 @@ import javax.swing.*;
 
 public class MainFrame extends JFrame {
     private final InventoryManager inventory = new InventoryManager();
+    private final InventoryFileManager storage = new InventoryFileManager();
+    private boolean storageReady = false;
 
     private ArrayList<FoodItem> getFoods() {
         ArrayList<FoodItem> result = new ArrayList<>();
@@ -98,7 +102,7 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         buttons.add(check);
         workspace.add(buttons, BorderLayout.SOUTH);
 
-        loadSampleData();
+        loadInventory();
     }
 
     
@@ -135,17 +139,15 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         };
 
         button.setForeground(Color.WHITE);
-        button.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        button.setFont(new Font("Segoe UI", Font.BOLD, 12));
         button.setFocusPainted(false);
         button.setBorderPainted(false);
         button.setContentAreaFilled(false);
         button.setOpaque(false);
         button.setRolloverEnabled(true);
         button.setMargin(new Insets(0, 8, 0, 8));
-        button.setPreferredSize(new Dimension(
-                button.getFontMetrics(button.getFont())
-                      .stringWidth(text) + 64, 44));
-                button.setCursor(
+        button.setPreferredSize(new Dimension(button.getFontMetrics(button.getFont()).stringWidth(text) + 64, 44));
+        button.setCursor(
             Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 
         // White button icons
@@ -225,14 +227,23 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
     }
 
 
-    private void loadSampleData() {
-        inventory.addFood(new FoodItem("Pasta", 2, LocalDate.now().plusDays(2)));
-        inventory.addFood(new FoodItem("Bacon", 1, LocalDate.now().minusDays(1)));
-        inventory.addFood(new FoodItem("Apple", 5, LocalDate.now().plusDays(7)));
-        refreshTable();
+    private void loadInventory() {
+        try {
+            storage.load(inventory);
+            storageReady = true;
+            refreshTable();
+        } catch (IOException ex) {
+            JOptionPane.showMessageDialog(this, "Cannot load inventory. The original file will not be overwritten.\n" + storage.getFile() + "\n" + ex.getMessage(), "Storage error", JOptionPane.ERROR_MESSAGE);
+            dispose();
+            return;
+        }
     }
 
     private void refreshTable() {
+        if (storageReady) {
+            try { storage.save(inventory); }
+            catch (IOException ex) { JOptionPane.showMessageDialog(this, "Inventory changes are in memory but NOT saved. Keep the application open and retry using Check Expiry.\n" + ex.getMessage(), "Save failed", JOptionPane.ERROR_MESSAGE); }
+        }
         ArrayList<FoodItem> foods = getFoods();
         inventoryPanel.showFoods(foods);
         int fresh = 0, soon = 0, expired = 0;

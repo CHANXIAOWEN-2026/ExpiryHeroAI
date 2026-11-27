@@ -63,4 +63,82 @@ public class FileManager {
         }
         throw new DataFileException("Line " + lineNo + ": wrong format");
     }
+
+    // GUI history format includes the original inventory batch expiry date.
+    public static void saveHistory(WasteTracker tracker,
+            java.util.Map<UsageRecord, java.time.LocalDate> dates,
+            java.nio.file.Path file) throws DataFileException {
+        java.nio.file.Path temp = null;
+        try {
+            java.util.List<String> lines = new java.util.ArrayList<>();
+            for (int i = 0; i < tracker.getCount(); i++) {
+                UsageRecord r = tracker.getRecord(i);
+                java.time.LocalDate expiry = dates.get(r);
+                if (expiry == null) throw new IOException("Missing original expiry date");
+                String name = java.util.Base64.getEncoder().encodeToString(
+                        r.getFoodName().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                String line = r.getType()+"|"+name+"|"+r.getQuantity()+"|"+r.getDate()+"|"+expiry;
+                if (r instanceof WastedRecord) {
+                    WastedRecord w = (WastedRecord) r;
+                    line += "|"+w.getPrice()+"|"+w.getReason();
+                }
+                lines.add(line);
+            }
+            file = file.toAbsolutePath();
+            java.nio.file.Files.createDirectories(file.getParent());
+            temp = java.nio.file.Files.createTempFile(file.getParent(), "waste-", ".tmp");
+            java.nio.file.Files.write(temp, lines, java.nio.charset.StandardCharsets.UTF_8);
+            try {
+                java.nio.file.Files.move(temp, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException e) {
+                java.nio.file.Files.move(temp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            throw new DataFileException("Cannot save waste history: " + e.getMessage());
+        } finally {
+            if (temp != null) try { java.nio.file.Files.deleteIfExists(temp); } catch (IOException ignored) { }
+        }
+    }
+
+    public static void loadHistory(WasteTracker tracker,
+            java.util.Map<UsageRecord, java.time.LocalDate> dates,
+            java.nio.file.Path file) throws DataFileException {
+        if (tracker.getCount() != 0 || !dates.isEmpty()) throw new DataFileException("History must be empty before loading");
+        if (java.nio.file.Files.notExists(file)) return;
+        WasteTracker checked = new WasteTracker();
+        java.util.IdentityHashMap<UsageRecord, java.time.LocalDate> checkedDates = new java.util.IdentityHashMap<>();
+        int lineNo = 0;
+        long total = 0;
+        double cost = 0;
+        try {
+            for (String line : java.nio.file.Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8)) {
+                lineNo++;
+                String[] p = line.split("\\|", -1);
+                boolean used = p.length == 5 && "USED".equals(p[0]);
+                boolean wasted = p.length == 7 && "WASTED".equals(p[0]);
+                if (!used && !wasted) throw new IllegalArgumentException("Wrong format");
+                String name = new String(java.util.Base64.getDecoder().decode(p[1]), java.nio.charset.StandardCharsets.UTF_8);
+                int quantity = Integer.parseInt(p[2]);
+                java.time.LocalDate.parse(p[3]);
+                java.time.LocalDate expiry = java.time.LocalDate.parse(p[4]);
+                if (quantity <= 0 || (total += quantity) > Integer.MAX_VALUE) throw new IllegalArgumentException("Invalid total quantity");
+                UsageRecord r;
+                if (used) r = new UsedRecord(name, quantity, p[3]);
+                else {
+                    double price = Double.parseDouble(p[5]);
+                    if (!Double.isFinite(price) || price < 0 || !Double.isFinite(cost += price * quantity)
+                            || !java.util.Arrays.asList("EXPIRED", "SPOILED", "LEFTOVER").contains(p[6]))
+                        throw new IllegalArgumentException("Invalid waste details");
+                    r = new WastedRecord(name, quantity, p[3], price, p[6]);
+                }
+                checked.addRecord(r);
+                checkedDates.put(r, expiry);
+            }
+            for (int i = 0; i < checked.getCount(); i++) tracker.addRecord(checked.getRecord(i));
+            dates.putAll(checkedDates);
+        } catch (IOException | InvalidRecordException | RuntimeException e) {
+            throw new DataFileException("Cannot load waste history (line " + lineNo + "): " + e.getMessage());
+        }
+    }
 }

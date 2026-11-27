@@ -13,6 +13,9 @@ public class WasteTrackerPanel extends JPanel {
     private final Runnable inventoryChanged;
     private final WasteTracker tracker = new WasteTracker();
     private final java.util.IdentityHashMap<UsageRecord, LocalDate> batchDates = new java.util.IdentityHashMap<>();
+    private final java.nio.file.Path historyFile = java.nio.file.Paths.get("data", "waste_history.txt").toAbsolutePath();
+    private boolean historyReady;
+    private boolean historyDirty;
     private final JComboBox<FoodItem> foods = new JComboBox<>();
     private final JSpinner quantity = new JSpinner(new SpinnerNumberModel(1, 1, Integer.MAX_VALUE, 1));
     private final JComboBox<String> reason = new JComboBox<>(new String[]{"EXPIRED", "SPOILED", "LEFTOVER"});
@@ -163,7 +166,7 @@ public class WasteTrackerPanel extends JPanel {
         mostPanel.add(label("Most Wasted Food",15,amber,true)); most.setFont(Theme.HEADING_FONT); most.setForeground(amber); mostPanel.add(most); lower.add(mostPanel);
         RoundedPanel reportPanel=panel(new Color(237,228,250),12); reportPanel.setLayout(new BorderLayout(0,6)); reportPanel.add(label("Waste Report",16,purple,true),BorderLayout.NORTH);
         JButton report=button("View Waste Report",purple); report.addActionListener(e->JOptionPane.showMessageDialog(this,tracker.generateReport(),"Waste Report",JOptionPane.INFORMATION_MESSAGE)); reportPanel.add(report,BorderLayout.CENTER); lower.add(reportPanel);
-        right.add(lower,BorderLayout.SOUTH); body.add(right,BorderLayout.EAST); add(body,BorderLayout.CENTER); refresh();
+        right.add(lower,BorderLayout.SOUTH); body.add(right,BorderLayout.EAST); add(body,BorderLayout.CENTER); loadHistory(); refresh();
     }
     private JPanel transparent(LayoutManager layout){ JPanel p=new JPanel(layout); p.setOpaque(false); return p; }
     private RoundedPanel panel(Color color,int padding){ RoundedPanel p=new RoundedPanel(color,24); p.setBorder(BorderFactory.createEmptyBorder(padding,padding,padding+4,padding)); return p; }
@@ -187,7 +190,26 @@ public class WasteTrackerPanel extends JPanel {
         return copy;
     }
 
+    private void loadHistory() {
+        try {
+            FileManager.loadHistory(tracker, batchDates, historyFile);
+            historyReady = true;
+            historyDirty = true;
+        } catch (DataFileException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage()+"\nOriginal history preserved. Waste changes are disabled until the file is repaired.", "History load failed", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+    private void saveHistoryIfNeeded() {
+        if (!historyReady || !historyDirty) return;
+        try {
+            FileManager.saveHistory(tracker, batchDates, historyFile);
+            historyDirty = false;
+        } catch (DataFileException ex) {
+            JOptionPane.showMessageDialog(this, ex.getMessage()+"\nHistory changes are NOT saved. Keep the application open and reopen Waste Tracker to retry.", "History save failed", JOptionPane.ERROR_MESSAGE);
+        }
+    }
     public void refresh() {
+        saveHistoryIfNeeded();
         foods.removeAllItems();
         for(int i=0;i<inventory.getCount();i++) foods.addItem(inventory.getFoodAt(i));
         quantity.setValue(1);
@@ -206,6 +228,7 @@ public class WasteTrackerPanel extends JPanel {
     }
 
     private void removeRecord(JTable table) {
+        if (!historyReady) { JOptionPane.showMessageDialog(this,"Waste history is unavailable."); return; }
         int row=table.getSelectedRow();
         if(row<0){ JOptionPane.showMessageDialog(this,"Select a record first."); return; }
         int index=table.convertRowIndexToModel(row);
@@ -218,10 +241,11 @@ public class WasteTrackerPanel extends JPanel {
         if(!inventory.addFood(new FoodItem(r.getFoodName(),r.getQuantity(),expiry))){ JOptionPane.showMessageDialog(this,"Inventory is full. Record was not removed."); return; }
         tracker.removeRecord(index);
         batchDates.remove(r);
-        inventoryChanged.run(); refresh();
+        historyDirty = true; inventoryChanged.run(); refresh();
     }
 
     public void recordCooked(FoodItem[] batches, int[] amounts) throws InvalidRecordException {
+        if (!historyReady) throw new InvalidRecordException("Waste history is unavailable.");
         if(batches.length!=amounts.length) throw new IllegalArgumentException("Invalid quantities.");
         java.util.Set<FoodItem> seen=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<FoodItem,Boolean>());
         java.util.List<UsageRecord> records=new java.util.ArrayList<>();
@@ -243,11 +267,12 @@ public class WasteTrackerPanel extends JPanel {
             if(remaining==0)inventory.deleteFood(f.getName(),f.getExpiryDate());
             else inventory.updateQuantity(f.getName(),f.getExpiryDate(),remaining);
         }
-        inventoryChanged.run(); refresh();
+        historyDirty = true; inventoryChanged.run(); refresh();
     }
 
     private void record(boolean wasted) {
         try {
+            if (!historyReady) throw new IllegalArgumentException("Waste history is unavailable.");
             FoodItem selected=(FoodItem)foods.getSelectedItem();
             if(selected==null) throw new IllegalArgumentException("Select a food batch first.");
             quantity.commitEdit();
@@ -266,7 +291,7 @@ public class WasteTrackerPanel extends JPanel {
             if(!ok) throw new IllegalArgumentException("Inventory update failed.");
             tracker.addRecord(r);
             batchDates.put(r,current.getExpiryDate());
-            inventoryChanged.run(); refresh();
+            historyDirty = true; inventoryChanged.run(); refresh();
             JOptionPane.showMessageDialog(this,wasted?"Waste recorded.":"Consumption recorded.");
         } catch (Exception ex) { JOptionPane.showMessageDialog(this,ex.getMessage(),"Cannot record",JOptionPane.WARNING_MESSAGE); }
     }
