@@ -13,7 +13,8 @@ public final class SettingsPanel extends JPanel {
     public void onReset(java.util.function.BooleanSupplier action){resetAction=action;}
     private final String[] codes={"en","ms","zh","ta"};
     public String getLanguage(){return settings.getLanguage();}
-    public void onLanguageChange(Runnable action){selector.addActionListener(e->SwingUtilities.invokeLater(action));}
+    private Runnable languageChanged=()->{};
+    public void onLanguageChange(Runnable action){languageChanged=action;}
     public SettingsPanel(){
         setLayout(new BorderLayout(0,12));setBackground(Theme.BACKGROUND);setBorder(BorderFactory.createEmptyBorder(12,0,12,14));
         RoundedPanel header=new RoundedPanel(Theme.LIGHT_GREEN,26);header.setLayout(new GridLayout(2,1));header.setBorder(BorderFactory.createEmptyBorder(15,20,15,20));title.setFont(Theme.TITLE_FONT);title.setForeground(Theme.DARK_GREEN);subtitle.setFont(Theme.BODY_FONT);header.add(title);header.add(subtitle);add(header,BorderLayout.NORTH);
@@ -44,7 +45,7 @@ public final class SettingsPanel extends JPanel {
                 int choice=JOptionPane.showOptionDialog(this,msg,InventoryLanguage.pick("Change Display Language","Tukar Bahasa Paparan","更改显示语言","காட்சி மொழியை மாற்று"),JOptionPane.DEFAULT_OPTION,JOptionPane.WARNING_MESSAGE,null,options,options[0]);
                 if(choice==0 || (choice==1 && resetAction.getAsBoolean())) settings.setLanguage(v);
             }catch(IOException ex){JOptionPane.showMessageDialog(this,InventoryLanguage.pick("Cannot save language.","Bahasa tidak dapat disimpan.","无法保存语言。","மொழியை சேமிக்க முடியவில்லை."));}
-            finally {selector.setSelectedIndex(java.util.Arrays.asList(codes).indexOf(settings.getLanguage()));refreshLanguage();changing=false;}
+            finally {selector.setSelectedIndex(java.util.Arrays.asList(codes).indexOf(settings.getLanguage()));refreshLanguage();changing=false; if(!old.equals(settings.getLanguage())) languageChanged.run();}
         });
     }
     private void modernCombo(){

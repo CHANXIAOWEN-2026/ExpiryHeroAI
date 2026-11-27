@@ -20,6 +20,7 @@ public class WasteTrackerPanel extends JPanel {
     private final JSpinner quantity = new JSpinner(new SpinnerNumberModel(1, 1, Integer.MAX_VALUE, 1));
     private final JComboBox<String> reason = new JComboBox<>(new String[]{"EXPIRED", "SPOILED", "LEFTOVER"});
     private final JTextField price = new JTextField("0.00", 10);
+    private JComboBox<String> historyFilter;
     private final JLabel[] totals = new JLabel[4];
     private final JLabel most = new JLabel("None");
     private final WasteChart chart = new WasteChart();
@@ -77,7 +78,7 @@ public class WasteTrackerPanel extends JPanel {
         foods.setRenderer(new DefaultListCellRenderer() {
             @Override public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus) {
                 super.getListCellRendererComponent(list,value,index,selected,focus);
-                if(value instanceof FoodItem) { FoodItem f=(FoodItem)value; setText(f.getName()+" | "+f.getExpiryDate()+" | Available: "+f.getQuantity()); }
+                if(value instanceof FoodItem) { FoodItem f=(FoodItem)value; setText(f.getName()+" | "+f.getExpiryDate()+" | "+InventoryLanguage.t("Available: ")+f.getQuantity()); InventoryLanguage.font(this,getText()); }
                 return this;
             }
         });
@@ -96,8 +97,9 @@ public class WasteTrackerPanel extends JPanel {
         historyTop.add(label("Usage & Waste History",18,Theme.DARK_GREEN,true),BorderLayout.NORTH);
         JPanel tools=transparent(new BorderLayout(8,0));
         JComboBox<String> filter=new JComboBox<>(new String[]{"All Records","Used","Wasted"});
+        historyFilter=filter; filter.setRenderer(translatedCombo(false)); reason.setRenderer(translatedCombo(true));
         JButton remove=button("# Remove Record",Theme.RED);
-        filter.setPreferredSize(new Dimension(145,38));
+        filter.setPreferredSize(new Dimension(195,38));
         filter.setFont(Theme.BODY_FONT);
         remove.setPreferredSize(new Dimension(Math.max(180, remove.getFontMetrics(remove.getFont()).stringWidth(remove.getText())+40),38));
         tools.add(filter,BorderLayout.WEST); tools.add(remove,BorderLayout.EAST);
@@ -117,7 +119,7 @@ public class WasteTrackerPanel extends JPanel {
             @Override public Component getTableCellRendererComponent(JTable t,Object v,boolean sel,boolean focus,int r,int c){
                 super.getTableCellRendererComponent(t,v,sel,focus,r,c);
                 setBorder(BorderFactory.createEmptyBorder(0,13,0,8));
-                setHorizontalAlignment(LEFT); setFont(Theme.BODY_FONT); return this;
+                setHorizontalAlignment(LEFT); setFont(Theme.BODY_FONT); if(t.convertColumnIndexToModel(c)==4) setText(reasonText(String.valueOf(v))); InventoryLanguage.font(this,getText()); return this;
             }
         }); table.setFillsViewportHeight(true);
         table.setFont(Theme.BODY_FONT); table.setShowVerticalLines(false); table.setGridColor(Theme.BORDER);
@@ -129,22 +131,22 @@ public class WasteTrackerPanel extends JPanel {
         remove.addActionListener(e->removeRecord(table));
         table.getTableHeader().setDefaultRenderer(new javax.swing.table.DefaultTableCellRenderer(){
             @Override public Component getTableCellRendererComponent(JTable t,Object v,boolean sel,boolean focus,int r,int c){
-                super.getTableCellRendererComponent(t,v,sel,focus,r,c); setBackground(Theme.GREEN); setForeground(Color.WHITE); setFont(Theme.BUTTON_FONT); setHorizontalAlignment(CENTER); return this;
+                super.getTableCellRendererComponent(t,v,sel,focus,r,c); setBackground(Theme.GREEN); setForeground(Color.WHITE); setFont(Theme.BUTTON_FONT); setText(InventoryLanguage.t(String.valueOf(v))); InventoryLanguage.font(this,getText()); setHorizontalAlignment(CENTER); return this;
             }
         });
         table.getTableHeader().setPreferredSize(new Dimension(0,34));
         table.getColumnModel().getColumn(3).setCellRenderer(new javax.swing.table.DefaultTableCellRenderer(){
             @Override public Component getTableCellRendererComponent(JTable t,Object v,boolean sel,boolean focus,int r,int c){
                 super.getTableCellRendererComponent(t,v,sel,focus,r,c);
-                setText("USED".equals(v)?"Used":"Wasted");
-                setHorizontalAlignment(CENTER); setFont(Theme.BUTTON_FONT);
+                setText(InventoryLanguage.t("USED".equals(v)?"Used":"Wasted")); putClientProperty("used", "USED".equals(v));
+                setHorizontalAlignment(CENTER); setFont(Theme.BUTTON_FONT); InventoryLanguage.font(this,getText());
                 setBorder(BorderFactory.createEmptyBorder()); return this;
             }
             @Override protected void paintComponent(Graphics g){
                 Graphics2D p=(Graphics2D)g.create();
                 p.setColor(getBackground()); p.fillRect(0,0,getWidth(),getHeight());
                 p.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-                boolean used="Used".equals(getText());
+                boolean used=Boolean.TRUE.equals(getClientProperty("used"));
                 p.setFont(getFont()); FontMetrics fm=p.getFontMetrics();
                 int w=Math.max(0,Math.min(getWidth()-6,fm.stringWidth(getText())+22));
                 int h=Math.min(26,getHeight());
@@ -155,7 +157,7 @@ public class WasteTrackerPanel extends JPanel {
                 p.dispose();
             }
         });
-        JScrollPane scroll=new JScrollPane(table); scroll.setBorder(BorderFactory.createEmptyBorder()); scroll.getViewport().setBackground(Color.WHITE);
+        JScrollPane scroll=new JScrollPane(table); scroll.setBorder(BorderFactory.createEmptyBorder()); scroll.getViewport().setBackground(Color.WHITE); styleScrollBar(scroll);
         historyPanel.add(scroll,BorderLayout.CENTER); left.add(historyPanel,BorderLayout.CENTER); body.add(left,BorderLayout.CENTER);
         JPanel right=transparent(new BorderLayout(0,10)); right.setPreferredSize(new Dimension(280,0));
         RoundedPanel analysisPanel=panel(Theme.LIGHT_BLUE,14); analysisPanel.setLayout(new BorderLayout(0,4));
@@ -165,9 +167,19 @@ public class WasteTrackerPanel extends JPanel {
         RoundedPanel mostPanel=panel(Theme.LIGHT_ORANGE,12); mostPanel.setLayout(new GridLayout(2,1));
         mostPanel.add(label("Most Wasted Food",15,amber,true)); most.setFont(Theme.HEADING_FONT); most.setForeground(amber); mostPanel.add(most); lower.add(mostPanel);
         RoundedPanel reportPanel=panel(new Color(237,228,250),12); reportPanel.setLayout(new BorderLayout(0,6)); reportPanel.add(label("Waste Report",16,purple,true),BorderLayout.NORTH);
-        JButton report=button("View Waste Report",purple); report.addActionListener(e->JOptionPane.showMessageDialog(this,tracker.generateReport(),"Waste Report",JOptionPane.INFORMATION_MESSAGE)); reportPanel.add(report,BorderLayout.CENTER); lower.add(reportPanel);
+        JButton report=button("View Waste Report",purple); report.addActionListener(e->JOptionPane.showMessageDialog(this,translatedReport(),InventoryLanguage.t("Waste Report"),JOptionPane.INFORMATION_MESSAGE)); reportPanel.add(report,BorderLayout.CENTER); lower.add(reportPanel);
         right.add(lower,BorderLayout.SOUTH); body.add(right,BorderLayout.EAST); add(body,BorderLayout.CENTER); loadHistory(); refresh();
     }
+    public void refreshLanguage(){
+        InventoryLanguage.apply(this);
+        reason.setFont(Theme.displayFont(reasonText("EXPIRED")+reasonText("SPOILED")+reasonText("LEFTOVER"),Font.PLAIN,14));
+        historyFilter.setFont(Theme.displayFont(InventoryLanguage.t("All Records")+InventoryLanguage.t("Used")+InventoryLanguage.t("Wasted"),Font.PLAIN,14));
+        foods.setFont(new Font(Font.DIALOG,Font.PLAIN,14));
+        reason.repaint(); historyFilter.repaint(); foods.repaint(); revalidate(); repaint();
+    }
+    private String reasonText(String v){switch(v.toUpperCase(java.util.Locale.ROOT)){case "EXPIRED":return InventoryLanguage.t("Expired");case "SPOILED":return InventoryLanguage.t("Spoiled");case "LEFTOVER":return InventoryLanguage.t("Leftover");default:return v;}}
+    private ListCellRenderer<? super String> translatedCombo(boolean reasons){return new DefaultListCellRenderer(){@Override public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus){super.getListCellRendererComponent(list,value,index,selected,focus);String v=value==null?"":value.toString();setText(reasons?reasonText(v):InventoryLanguage.t(v));InventoryLanguage.font(this,getText());return this;}};}
+    private String translatedReport(){StringBuilder b=new StringBuilder();b.append(InventoryLanguage.t("Waste Report")).append("\n");String[] keys={"Records","Used items","Wasted items","Waste Rate","Total waste cost","Most Wasted Food"};Object[] values={tracker.getCount(),tracker.getTotalQuantityByType("USED"),tracker.getTotalQuantityByType("WASTED"),String.format("%.1f%%",tracker.getWasteRate()),String.format("RM %.2f",tracker.getTotalWasteCost()),most.getText()};for(int i=0;i<keys.length;i++)b.append(InventoryLanguage.t(keys[i])).append(": ").append(values[i]).append("\n");b.append(InventoryLanguage.t("Waste by reason")).append(":\n");for(String r:new String[]{"EXPIRED","SPOILED","LEFTOVER"})b.append(reasonText(r)).append(": ").append(tracker.getWasteQuantityByReason(r)).append("\n");return b.toString();}
     private JPanel transparent(LayoutManager layout){ JPanel p=new JPanel(layout); p.setOpaque(false); return p; }
     private RoundedPanel panel(Color color,int padding){ RoundedPanel p=new RoundedPanel(color,24); p.setBorder(BorderFactory.createEmptyBorder(padding,padding,padding+4,padding)); return p; }
     private JLabel label(String text,int size,Color color,boolean bold){ JLabel l=new JLabel(text); l.setFont(new Font("Segoe UI",bold?Font.BOLD:Font.PLAIN,size)); l.setForeground(color); return l; }
@@ -180,7 +192,7 @@ public class WasteTrackerPanel extends JPanel {
             int d=Math.max(0,Math.min(150,Math.min(getWidth()-20,getHeight()-76))); int x=(getWidth()-d)/2; int y=4;
             p.setColor(new Color(205,222,235)); p.fillOval(x,y,d,d); int start=90; int cumulative=0; for(int i=0;i<3;i++){if(total>0){int next=(int)Math.round(360.0*(cumulative+values[i])/total); int extent=next-(int)Math.round(360.0*cumulative/total); p.setColor(colors[i]); p.fillArc(x,y,d,d,start,-extent); start-=extent; cumulative+=values[i];}}
             int hole=d*65/100; p.setColor(Theme.LIGHT_BLUE); p.fillOval(x+(d-hole)/2,y+(d-hole)/2,hole,hole); if(d>=60){p.setColor(Theme.BLUE); p.setFont(new Font("Segoe UI",Font.BOLD,22)); String n=String.valueOf(total); p.drawString(n,(getWidth()-p.getFontMetrics().stringWidth(n))/2,y+d/2+5);}
-            p.setFont(Theme.BODY_FONT); for(int i=0;i<3;i++){int ly=y+d+18+i*19; p.setColor(colors[i]); p.fillOval(5,ly-10,10,10); p.setColor(Theme.TEXT); p.drawString(names[i],22,ly); String v=String.valueOf(values[i]); p.drawString(v,getWidth()-p.getFontMetrics().stringWidth(v)-5,ly);} p.dispose();
+            p.setFont(Theme.BODY_FONT); for(int i=0;i<3;i++){int ly=y+d+18+i*19; p.setColor(colors[i]); p.fillOval(5,ly-10,10,10); p.setColor(Theme.TEXT); String name=InventoryLanguage.t(names[i]); p.setFont(Theme.displayFont(name,Font.PLAIN,12)); p.drawString(name,22,ly); String v=String.valueOf(values[i]); p.drawString(v,getWidth()-p.getFontMetrics().stringWidth(v)-5,ly);} p.dispose();
         }
     }
 
@@ -220,29 +232,29 @@ public class WasteTrackerPanel extends JPanel {
             WastedRecord w=r instanceof WastedRecord?(WastedRecord)r:null;
             history.addRow(new Object[]{r.getDate(),r.getFoodName(),r.getQuantity(),r.getType(),w==null?"-":w.getReason(),w==null?"-":String.format("%.2f",w.getPrice()*w.getQuantity())});
         }
-        most.setText(tracker.getMostWastedFood());
+        most.setText(tracker.getCount()==0 || tracker.getTotalQuantityByType("WASTED")==0 ? InventoryLanguage.t("None") : tracker.getMostWastedFood()); InventoryLanguage.font(most,most.getText());
         chart.repaint();
     }
 
     private void removeRecord(JTable table) {
-        if (!historyReady) { JOptionPane.showMessageDialog(this,"Waste history is unavailable."); return; }
+        if (!historyReady) { JOptionPane.showMessageDialog(this,InventoryLanguage.t("Waste history is unavailable.")); return; }
         int row=table.getSelectedRow();
-        if(row<0){ JOptionPane.showMessageDialog(this,"Select a record first."); return; }
+        if(row<0){ JOptionPane.showMessageDialog(this,InventoryLanguage.t("Select a record first.")); return; }
         int index=table.convertRowIndexToModel(row);
         UsageRecord r=tracker.getRecord(index);
         LocalDate expiry=batchDates.get(r);
-        if(expiry==null){ JOptionPane.showMessageDialog(this,"Original batch date is unavailable."); return; }
-        if(JOptionPane.showConfirmDialog(this,"Remove this record and restore "+r.getQuantity()+" unit(s) of "+r.getFoodName()+" to inventory?","Undo record",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION) return;
+        if(expiry==null){ JOptionPane.showMessageDialog(this,InventoryLanguage.t("Original batch date is unavailable.")); return; }
+        if(JOptionPane.showConfirmDialog(this,String.format(InventoryLanguage.pick("Remove this record and restore %d unit(s) of %s to inventory?","Padam rekod dan pulihkan %d unit %s ke inventori?","删除记录并将 %d 件 %s 恢复到库存？","பதிவை நீக்கி %d அலகு %s இருப்பில் சேர்க்கவா?"),r.getQuantity(),r.getFoodName()),InventoryLanguage.t("Undo record"),JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION) return;
         FoodItem existing=inventory.searchFood(r.getFoodName(),expiry);
-        if(existing!=null && (long)existing.getQuantity()+r.getQuantity()>Integer.MAX_VALUE){ JOptionPane.showMessageDialog(this,"Inventory quantity would be too large."); return; }
-        if(!inventory.addFood(new FoodItem(r.getFoodName(),r.getQuantity(),expiry))){ JOptionPane.showMessageDialog(this,"Inventory is full. Record was not removed."); return; }
+        if(existing!=null && (long)existing.getQuantity()+r.getQuantity()>Integer.MAX_VALUE){ JOptionPane.showMessageDialog(this,InventoryLanguage.t("Inventory quantity would be too large.")); return; }
+        if(!inventory.addFood(new FoodItem(r.getFoodName(),r.getQuantity(),expiry))){ JOptionPane.showMessageDialog(this,InventoryLanguage.t("Inventory is full. Record was not removed.")); return; }
         tracker.removeRecord(index);
         batchDates.remove(r);
         inventoryChanged.run(); refresh();
     }
 
     public void recordCooked(FoodItem[] batches, int[] amounts) throws InvalidRecordException {
-        if (!historyReady) throw new InvalidRecordException("Waste history is unavailable.");
+        if (!historyReady) throw new InvalidRecordException(InventoryLanguage.t("Waste history is unavailable."));
         if(batches.length!=amounts.length) throw new IllegalArgumentException("Invalid quantities.");
         java.util.Set<FoodItem> seen=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<FoodItem,Boolean>());
         java.util.List<UsageRecord> records=new java.util.ArrayList<>();
@@ -253,7 +265,7 @@ public class WasteTrackerPanel extends JPanel {
             if(n>0){total+=n; records.add(new UsedRecord(f.getName(),n,LocalDate.now().toString()));}
         }
         if(records.isEmpty()) throw new IllegalArgumentException("Confirm at least one consumed unit.");
-        if(total>Integer.MAX_VALUE) throw new IllegalArgumentException("Usage total is too large.");
+        if(total>Integer.MAX_VALUE) throw new IllegalArgumentException(InventoryLanguage.t("Usage total is too large."));
         int start=tracker.getCount();
         try{for(UsageRecord r:records)tracker.addRecord(r);}catch(InvalidRecordException ex){while(tracker.getCount()>start)tracker.removeRecord(tracker.getCount()-1);throw ex;}
         int j=0;
@@ -269,27 +281,110 @@ public class WasteTrackerPanel extends JPanel {
 
     private void record(boolean wasted) {
         try {
-            if (!historyReady) throw new IllegalArgumentException("Waste history is unavailable.");
+            if (!historyReady) throw new IllegalArgumentException(InventoryLanguage.t("Waste history is unavailable."));
             FoodItem selected=(FoodItem)foods.getSelectedItem();
-            if(selected==null) throw new IllegalArgumentException("Select a food batch first.");
+            if(selected==null) throw new IllegalArgumentException(InventoryLanguage.t("Select a food batch first."));
             quantity.commitEdit();
             int amount=(Integer)quantity.getValue();
             FoodItem current=inventory.searchFood(selected.getName(),selected.getExpiryDate());
-            if(current==null || amount<=0 || amount>current.getQuantity()) throw new IllegalArgumentException("Quantity must be between 1 and available stock.");
+            if(current==null || amount<=0 || amount>current.getQuantity()) throw new IllegalArgumentException(InventoryLanguage.t("Quantity must be between 1 and available stock."));
             long total=(long)tracker.getTotalQuantityByType("USED")+tracker.getTotalQuantityByType("WASTED")+amount;
-            if(total>Integer.MAX_VALUE) throw new IllegalArgumentException("Usage total is too large.");
+            if(total>Integer.MAX_VALUE) throw new IllegalArgumentException(InventoryLanguage.t("Usage total is too large."));
             double unitPrice=wasted?Double.parseDouble(price.getText().trim()):0;
-            if(!Double.isFinite(unitPrice)||unitPrice<0||!Double.isFinite(tracker.getTotalWasteCost()+unitPrice*amount)) throw new IllegalArgumentException("Enter a valid non-negative unit price.");
+            if(!Double.isFinite(unitPrice)||unitPrice<0||!Double.isFinite(tracker.getTotalWasteCost()+unitPrice*amount)) throw new IllegalArgumentException(InventoryLanguage.t("Enter a valid non-negative unit price."));
             String date=LocalDate.now().toString();
             UsageRecord r=wasted?new WastedRecord(current.getName(),amount,date,unitPrice,(String)reason.getSelectedItem()):new UsedRecord(current.getName(),amount,date);
-            if(current.getName()==null || current.getName().trim().isEmpty()) throw new IllegalArgumentException("Invalid food name.");
+            if(current.getName()==null || current.getName().trim().isEmpty()) throw new IllegalArgumentException(InventoryLanguage.t("Invalid food name."));
             int remaining=current.getQuantity()-amount;
             boolean ok=remaining==0?inventory.deleteFood(current.getName(),current.getExpiryDate()):inventory.updateQuantity(current.getName(),current.getExpiryDate(),remaining);
-            if(!ok) throw new IllegalArgumentException("Inventory update failed.");
+            if(!ok) throw new IllegalArgumentException(InventoryLanguage.t("Inventory update failed."));
             tracker.addRecord(r);
             batchDates.put(r,current.getExpiryDate());
  inventoryChanged.run(); refresh();
-            JOptionPane.showMessageDialog(this,wasted?"Waste recorded.":"Consumption recorded.");
-        } catch (Exception ex) { JOptionPane.showMessageDialog(this,ex.getMessage(),"Cannot record",JOptionPane.WARNING_MESSAGE); }
+            JOptionPane.showMessageDialog(this,InventoryLanguage.t(wasted?"Waste recorded.":"Consumption recorded."));
+        } catch (Exception ex) { JOptionPane.showMessageDialog(this,InventoryLanguage.t(ex.getMessage()),InventoryLanguage.t("Cannot record"),JOptionPane.WARNING_MESSAGE); }
     }
+    private static void styleScrollBar(JScrollPane scrollPane) {
+
+    JScrollBar bar = scrollPane.getVerticalScrollBar();
+
+    bar.setPreferredSize(new Dimension(8, 0));
+    bar.setUnitIncrement(16);
+    bar.setOpaque(false);
+
+    bar.setUI(new javax.swing.plaf.basic.BasicScrollBarUI() {
+
+        @Override
+        protected void paintTrack(Graphics g,
+                JComponent c, Rectangle bounds) {
+
+            Graphics2D g2 = (Graphics2D) g.create();
+
+            g2.setRenderingHint(
+                RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON
+            );
+
+            g2.setColor(new Color(242, 245, 243));
+
+            g2.fillRoundRect(
+                bounds.x, bounds.y,
+                bounds.width, bounds.height, 8, 8
+            );
+
+            g2.dispose();
+        }
+
+        @Override
+        protected void paintThumb(Graphics g,
+                JComponent c, Rectangle bounds) {
+
+            if (bounds.isEmpty() || !scrollbar.isEnabled()) {
+                return;
+            }
+
+            Graphics2D g2 = (Graphics2D) g.create();
+
+            g2.setRenderingHint(
+                RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON
+            );
+
+            if (isDragging || isThumbRollover()) {
+                g2.setColor(new Color(140, 155, 148));
+            } else {
+                g2.setColor(new Color(184, 197, 190));
+            }
+
+            g2.fillRoundRect(
+                bounds.x, bounds.y,
+                bounds.width, bounds.height, 8, 8
+            );
+
+            g2.dispose();
+        }
+
+        @Override
+        protected JButton createDecreaseButton(int orientation) {
+            return invisibleButton();
+        }
+
+        @Override
+        protected JButton createIncreaseButton(int orientation) {
+            return invisibleButton();
+        }
+
+        private JButton invisibleButton() {
+            JButton button = new JButton();
+            Dimension zero = new Dimension(0, 0);
+
+            button.setPreferredSize(zero);
+            button.setMinimumSize(zero);
+            button.setMaximumSize(zero);
+
+            return button;
+        }
+    });
+    }
+
 }
