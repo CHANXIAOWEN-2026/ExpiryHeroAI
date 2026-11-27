@@ -99,8 +99,8 @@ private final JButton nextButton = new JButton("Next >");
             }
         });
 
-        recommendation.setText("Start saving food");
-        tip.setText("Add food to receive food-saving tips.");
+        recommendation.setText(InventoryLanguage.pick("Start saving food","Mula menjimatkan makanan","开始节约食物","உணவைச் சேமிக்கத் தொடங்குங்கள்"));
+        tip.setText(InventoryLanguage.pick("Add food to receive food-saving tips.","Tambah makanan untuk menerima petua.","添加食物以获取节约提示。","உணவு சேமிப்பு குறிப்புகளைப் பெற உணவைச் சேர்க்கவும்."));
 
         updateButtons();
     }
@@ -143,13 +143,13 @@ private final JButton nextButton = new JButton("Next >");
         if (urgentFoods.isEmpty()) {
 
             if (foods.isEmpty()) {
-                recommendation.setText("Start saving food");
-                tip.setText("Add food to your inventory "
-                        + "to receive food-saving tips.");
+                recommendation.setText(InventoryLanguage.pick("Start saving food","Mula menjimatkan makanan","开始节约食物","உணவைச் சேமிக்கத் தொடங்குங்கள்"));
+                tip.setText(InventoryLanguage.pick("Add food to your inventory "
+                        + "to receive food-saving tips.","Tambah makanan ke inventori untuk menerima petua.","添加食物以获取节约提示。","உணவு சேமிப்பு குறிப்புகளைப் பெற உணவைச் சேர்க்கவும்."));
             } else {
-                recommendation.setText("Keep your food fresh!");
-                tip.setText("Store your food properly and use "
-                        + "items with the earliest expiry dates first.");
+                recommendation.setText(InventoryLanguage.pick("Keep your food fresh!","Pastikan makanan kekal segar!","保持食物新鲜！","உணவைப் புதிதாக வைத்திருங்கள்!"));
+                tip.setText(InventoryLanguage.pick("Store your food properly and use "
+                        + "items with the earliest expiry dates first.","Simpan makanan dengan betul dan gunakan makanan yang hampir luput dahulu.","妥善储存食物，优先使用最早到期的食物。","உணவை முறையாகச் சேமித்து முதலில் காலாவதியாகும் உணவைப் பயன்படுத்தவும்."));
             }
 
             updateButtons();
@@ -175,29 +175,29 @@ private final JButton nextButton = new JButton("Next >");
 
         if (days < 0) {
 
-            recommendation.setText("Review expired " + name);
+            recommendation.setText(InventoryLanguage.pick("Review expired " + name,"Semak "+name+" yang telah luput","检查已过期的 "+name,"காலாவதியான "+name+" ஐ சரிபார்க்கவும்"));
 
-            tip.setText(name + " has passed its expiry date. "
+            tip.setText(InventoryLanguage.pick(name + " has passed its expiry date. "
                     + "Check the expiry label and discard it "
-                    + "if unsafe.");
+                    + "if unsafe.",name+" telah luput. Semak label dan buang jika tidak selamat.",name+" 已过期。请检查日期标签，不安全则丢弃。",name+" காலாவதியாகிவிட்டது. தேதியைச் சரிபார்த்து பாதுகாப்பற்றதாக இருந்தால் அகற்றவும்."));
 
         } else if (days == 0) {
 
-            recommendation.setText("Use " + name + " today");
+            recommendation.setText(InventoryLanguage.pick("Use " + name + " today","Gunakan "+name+" hari ini","今天使用 "+name,"இன்று "+name+" பயன்படுத்தவும்"));
 
-            tip.setText(name + " expires today. "
+            tip.setText(InventoryLanguage.pick(name + " expires today. "
                     + "Prioritize it in your meals "
-                    + "if it is safe to eat.");
+                    + "if it is safe to eat.",name+" luput hari ini. Utamakan jika selamat dimakan.",name+" 今天到期。如果安全，请优先食用。",name+" இன்று காலாவதியாகிறது. பாதுகாப்பாக இருந்தால் முதலில் பயன்படுத்தவும்."));
 
         } else {
 
             recommendation.setText(
-                    "Save " + name + " before it expires");
+                    InventoryLanguage.pick("Save " + name + " before it expires","Selamatkan "+name+" sebelum luput","在到期前使用 "+name,name+" காலாவதியாகும் முன் பயன்படுத்தவும்"));
 
-            tip.setText(name + " has only " + days
+            tip.setText(InventoryLanguage.pick(name + " has only " + days
                     + (days == 1 ? " day" : " days")
                     + " remaining. Plan a meal using this food "
-                    + "if it is safe to eat.");
+                    + "if it is safe to eat.",name+" berbaki "+days+" hari. Rancang hidangan jika selamat dimakan.",name+" 仅剩 "+days+" 天。如果安全，请安排食用。",name+" இன்னும் "+days+" நாட்கள் உள்ளது. பாதுகாப்பாக இருந்தால் உணவில் பயன்படுத்தவும்."));
         }
 
         updateButtons();
@@ -208,7 +208,7 @@ private final JButton nextButton = new JButton("Next >");
         int total = urgentFoods.size();
 
         counter.setText(total == 0 ? ""
-                : (currentIndex + 1) + " of " + total);
+                : (currentIndex + 1) + " / " + total);
 
         previousButton.setEnabled(
                 total > 0 && currentIndex > 0);
@@ -219,6 +219,8 @@ private final JButton nextButton = new JButton("Next >");
         previousButton.setVisible(total > 1);
         nextButton.setVisible(total > 1);
 
+        InventoryLanguage.font(recommendation,recommendation.getText());
+        InventoryLanguage.font(tip,tip.getText());
         revalidate();
         repaint();
     }

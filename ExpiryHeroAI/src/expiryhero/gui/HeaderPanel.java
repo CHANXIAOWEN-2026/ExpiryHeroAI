@@ -29,13 +29,13 @@ public class HeaderPanel extends JPanel {
         Graphics2D art = (Graphics2D)p.create();
         art.translate(w-160,h-67); art.scale(.72,.72);
         drawGroceries(art,false); art.dispose();
-        String title="ExpiryHero AI", subtitle=" | Smart Food Waste Management";
+        String title="ExpiryHero AI", subtitle=" | "+InventoryLanguage.t("Smart Food Waste Management");
         int available=w-180;
         int size=30;
         while(size>14) {
             p.setFont(new Font("Segoe UI",Font.BOLD,size));
             int a=p.getFontMetrics().stringWidth(title);
-            p.setFont(new Font("Segoe UI",Font.BOLD,size-5));
+            p.setFont(Theme.displayFont(subtitle,Font.BOLD,size-5));
             if(a+p.getFontMetrics().stringWidth(subtitle)<available-20) break;
             size--;
         }
@@ -44,7 +44,7 @@ public class HeaderPanel extends JPanel {
         int y=(h+p.getFontMetrics().getAscent()-p.getFontMetrics().getDescent())/2;
         p.drawString(title,18,y);
         int x=18+p.getFontMetrics().stringWidth(title);
-        p.setFont(new Font("Segoe UI",Font.BOLD,size-5));
+        p.setFont(Theme.displayFont(subtitle,Font.BOLD,size-5));
         p.drawString(subtitle,x,y); p.dispose();
     }
     static void drawGroceries(Graphics2D g, boolean bag) {

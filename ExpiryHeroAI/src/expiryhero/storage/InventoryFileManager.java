@@ -10,7 +10,9 @@ import java.util.Base64;
 import java.util.List;
 
 public class InventoryFileManager {
-    private final Path file = Paths.get("data", "inventory.txt").toAbsolutePath();
+    private final Path file;
+    public InventoryFileManager() { this(Paths.get("data", "inventory.txt")); }
+    public InventoryFileManager(Path file) { this.file = file.toAbsolutePath(); }
     public Path getFile() { return file; }
     public boolean load(InventoryManager inventory) throws IOException {
         if (Files.notExists(file)) return false;

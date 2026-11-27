@@ -46,7 +46,7 @@ public class InventoryPanel extends JPanel {
 
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 9, 0));
         tools.setOpaque(false);
-        searchField.setFont(Theme.BODY_FONT);
+        searchField.setFont(new Font(Font.DIALOG, Font.PLAIN, 14));
         searchField.setToolTipText("Search by food name");
         searchField.setPreferredSize(new Dimension(190, 38));
         searchField.setBorder(BorderFactory.createCompoundBorder(
@@ -107,6 +107,7 @@ public class InventoryPanel extends JPanel {
         statusFilter.addActionListener(e -> updateFilter());
 
         JScrollPane scroll = new JScrollPane(table);
+        styleScrollBar(scroll);
         scroll.setBorder(BorderFactory.createLineBorder(new Color(222, 235, 226)));
         scroll.getViewport().setBackground(Color.WHITE);
         scroll.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
@@ -115,6 +116,17 @@ public class InventoryPanel extends JPanel {
         card.add(scroll, BorderLayout.CENTER);
     }
 
+    public void refreshLanguage(){
+        String[] names={"Food Name","Quantity","Expiry Date","Status","Days Left"};
+        for(int i=0;i<names.length;i++)table.getColumnModel().getColumn(i).setHeaderValue(InventoryLanguage.t(names[i]));
+        statusFilter.setRenderer(new DefaultListCellRenderer(){
+            @Override public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus){
+                JLabel l=(JLabel)super.getListCellRendererComponent(list,value,index,selected,focus);
+                l.setText(InventoryLanguage.t(l.getText()));l.setFont(Theme.displayFont(l.getText(),Font.PLAIN,13));return l;
+            }
+        });
+        statusFilter.setFont(Theme.displayFont(InventoryLanguage.t("All Status")+InventoryLanguage.t("Expiring Soon"),Font.PLAIN,13));table.getTableHeader().repaint();table.repaint();statusFilter.repaint();
+    }
     private void updateFilter() {
         final String query = searchField.getText().trim().toLowerCase();
         final String status = (String) statusFilter.getSelectedItem();
@@ -172,8 +184,9 @@ public class InventoryPanel extends JPanel {
             String status = String.valueOf(table.getModel().getValueAt(modelRow, 3));
             setBackground(selected ? table.getSelectionBackground() : rowBackground(status));
             setForeground((column == 4 && !selected) ? statusColor(status) : Theme.TEXT);
-            setFont(column == 4 ? new Font("Segoe UI", Font.BOLD, 13) : Theme.BODY_FONT);
+            setFont(Theme.displayFont(String.valueOf(value), column == 4 ? Font.BOLD : Font.PLAIN, 14));
             setBorder(BorderFactory.createEmptyBorder(0, 13, 0, 8));
+            if(column==4){setText(InventoryLanguage.t(String.valueOf(value)));setFont(Theme.displayFont(getText(),Font.BOLD,13));}
             setHorizontalAlignment(SwingConstants.LEFT);
             return this;
         }
@@ -193,7 +206,8 @@ public class InventoryPanel extends JPanel {
                 boolean selected, boolean focused, int viewRow, int column) {
             String status = String.valueOf(value);
             setBackground(selected ? table.getSelectionBackground() : rowBackground(status));
-            badge.setText(status);
+            badge.setText(InventoryLanguage.t(status));
+            badge.setFont(Theme.displayFont(badge.getText(),Font.BOLD,12));
             badge.setForeground(statusColor(status));
             if ("Expired".equals(status)) badge.setBackground(new Color(255, 197, 203));
             else if ("Expiring Soon".equals(status)) badge.setBackground(new Color(255, 231, 167));
@@ -225,7 +239,7 @@ public class InventoryPanel extends JPanel {
                 jc.setOpaque(true);
                 jc.setBackground(new Color(18, 133, 81));
                 jc.setForeground(Color.WHITE);
-                jc.setFont(new Font("Segoe UI", Font.BOLD, 13));
+                jc.setFont(Theme.displayFont(String.valueOf(value),Font.BOLD,13));
                 if (jc instanceof JLabel) ((JLabel) jc).setHorizontalAlignment(SwingConstants.CENTER);
             }
             return c;
@@ -264,10 +278,86 @@ public class InventoryPanel extends JPanel {
             g2.dispose();
         }
     }
+    private static void styleScrollBar(JScrollPane scrollPane) {
+
+    JScrollBar bar = scrollPane.getVerticalScrollBar();
+
+    bar.setPreferredSize(new Dimension(8, 0));
+    bar.setUnitIncrement(16);
+    bar.setOpaque(false);
+
+    bar.setUI(new javax.swing.plaf.basic.BasicScrollBarUI() {
+
+        @Override
+        protected void paintTrack(Graphics g,
+                JComponent c, Rectangle bounds) {
+
+            Graphics2D g2 = (Graphics2D) g.create();
+
+            g2.setRenderingHint(
+                RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON
+            );
+
+            g2.setColor(new Color(242, 245, 243));
+
+            g2.fillRoundRect(
+                bounds.x, bounds.y,
+                bounds.width, bounds.height, 8, 8
+            );
+
+            g2.dispose();
+        }
+
+        @Override
+        protected void paintThumb(Graphics g,
+                JComponent c, Rectangle bounds) {
+
+            if (bounds.isEmpty() || !scrollbar.isEnabled()) {
+                return;
+            }
+
+            Graphics2D g2 = (Graphics2D) g.create();
+
+            g2.setRenderingHint(
+                RenderingHints.KEY_ANTIALIASING,
+                RenderingHints.VALUE_ANTIALIAS_ON
+            );
+
+            if (isDragging || isThumbRollover()) {
+                g2.setColor(new Color(140, 155, 148));
+            } else {
+                g2.setColor(new Color(184, 197, 190));
+            }
+
+            g2.fillRoundRect(
+                bounds.x, bounds.y,
+                bounds.width, bounds.height, 8, 8
+            );
+
+            g2.dispose();
+        }
+
+        @Override
+        protected JButton createDecreaseButton(int orientation) {
+            return invisibleButton();
+        }
+
+        @Override
+        protected JButton createIncreaseButton(int orientation) {
+            return invisibleButton();
+        }
+
+        private JButton invisibleButton() {
+            JButton button = new JButton();
+            Dimension zero = new Dimension(0, 0);
+
+            button.setPreferredSize(zero);
+            button.setMinimumSize(zero);
+            button.setMaximumSize(zero);
+
+            return button;
+        }
+    });
+    }
 }
-
-
-
-
-
-

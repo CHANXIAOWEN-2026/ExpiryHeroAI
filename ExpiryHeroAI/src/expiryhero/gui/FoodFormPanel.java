@@ -127,7 +127,7 @@ public class FoodFormPanel extends JPanel {
     }
 
     private void styleField(JTextField field) {
-        field.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        field.setFont(new Font(Font.DIALOG, Font.PLAIN, 14));
         field.setPreferredSize(new Dimension(145, 42));
         field.setBackground(Color.WHITE);
         field.setForeground(Theme.TEXT);

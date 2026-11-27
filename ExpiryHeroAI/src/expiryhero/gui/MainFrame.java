@@ -21,6 +21,8 @@ public class MainFrame extends JFrame {
     private final InventoryManager inventory = new InventoryManager();
     private final InventoryFileManager storage = new InventoryFileManager();
     private boolean storageReady = false;
+    private WasteTrackerPanel wastePanel;
+    private boolean saveFailed;
 
     private ArrayList<FoodItem> getFoods() {
         ArrayList<FoodItem> result = new ArrayList<>();
@@ -35,6 +37,8 @@ public class MainFrame extends JFrame {
     private final RightPanel rightPanel = new RightPanel();
 
     public MainFrame() {
+        try { expiryhero.storage.StorageCoordinator.recover(); }
+        catch (IOException ex) { throw new IllegalStateException("Cannot recover saved data. Keep the data folder intact.", ex); }
         setTitle("ExpiryHero AI | Smart Food Waste Management");
         setSize(1500, 900);
         setMinimumSize(new Dimension(1200, 750));
@@ -53,10 +57,12 @@ public class MainFrame extends JFrame {
         CardLayout cards = new CardLayout();
         JPanel pages = new JPanel(cards);
         pages.add(workspace, "inventory");
-        WasteTrackerPanel wastePanel = new WasteTrackerPanel(inventory, this::refreshTable);
+        wastePanel = new WasteTrackerPanel(inventory, this::refreshTable);
         pages.add(wastePanel, "waste");
         AISuggestionsPanel aiPanel = new AISuggestionsPanel(inventory, wastePanel);
         pages.add(aiPanel, "ai");
+        SettingsPanel settingsPanel = new SettingsPanel();
+        pages.add(settingsPanel, "settings");
         mainPanel.add(pages, BorderLayout.CENTER);
 
         // Dashboard cards stretch across the workspace.
@@ -81,7 +87,8 @@ public class MainFrame extends JFrame {
         contentPanel.add(lowerSection, BorderLayout.CENTER);
         workspace.add(contentPanel, BorderLayout.CENTER);
 
-        mainPanel.add(new SidebarPanel(this, () -> { cards.show(pages, "inventory"); inventoryPanel.focusTable(); }, () -> { wastePanel.refresh(); cards.show(pages, "waste"); }, () -> { aiPanel.refresh(); cards.show(pages, "ai"); }), BorderLayout.WEST);
+        SidebarPanel sidebar = new SidebarPanel(this, () -> { cards.show(pages, "inventory"); inventoryPanel.focusTable(); }, () -> { wastePanel.refresh(); cards.show(pages, "waste"); }, () -> { aiPanel.refresh(); cards.show(pages, "ai"); }, () -> cards.show(pages, "settings"));
+        mainPanel.add(sidebar, BorderLayout.WEST);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 5));
         buttons.setBackground(Theme.BACKGROUND);
@@ -101,8 +108,21 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         buttons.add(remove);
         buttons.add(check);
         workspace.add(buttons, BorderLayout.SOUTH);
+        for (JButton b : new JButton[]{add,update,updateDate,remove,check}) b.putClientProperty("inventory.action",true);
+        Runnable translate = () -> { InventoryLanguage.set(settingsPanel.getLanguage()); InventoryLanguage.dialogDefaults(); InventoryLanguage.apply(sidebar); InventoryLanguage.apply(workspace); inventoryPanel.refreshLanguage(); rightPanel.updateAlerts(getFoods()); rightPanel.updateChart(getFoods()); rightPanel.updateTips(getFoods()); workspace.revalidate(); workspace.repaint(); sidebar.revalidate(); sidebar.repaint(); };
+        settingsPanel.onReset(() -> resetRecords(aiPanel));
+        settingsPanel.onLanguageChange(translate);
+        translate.run();
 
+        if (!wastePanel.isHistoryReady()) throw new IllegalStateException("Cannot load waste history. Original files preserved.");
         loadInventory();
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override public void windowClosing(java.awt.event.WindowEvent e) {
+                if (saveFailed) refreshTable();
+                if (!saveFailed) dispose();
+            }
+        });
     }
 
     
@@ -233,16 +253,41 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
             storageReady = true;
             refreshTable();
         } catch (IOException ex) {
-            JOptionPane.showMessageDialog(this, "Cannot load inventory. The original file will not be overwritten.\n" + storage.getFile() + "\n" + ex.getMessage(), "Storage error", JOptionPane.ERROR_MESSAGE);
-            dispose();
-            return;
+            JOptionPane.showMessageDialog(this, InventoryLanguage.t("Cannot load inventory. The original file will not be overwritten.") + "\n" + storage.getFile() + "\n" + ex.getMessage(), InventoryLanguage.t("Storage error"), JOptionPane.ERROR_MESSAGE);
+            throw new IllegalStateException("Cannot load inventory", ex);
         }
+    }
+
+    private boolean resetRecords(AISuggestionsPanel aiPanel) {
+        if (!aiPanel.isIdle()) { JOptionPane.showMessageDialog(this, InventoryLanguage.pick("Wait for AI generation to finish.","Tunggu penjanaan AI selesai.","请等待 AI 生成完成。","AI உருவாக்கம் முடியும் வரை காத்திருக்கவும்.")); return false; }
+        java.nio.file.Path stage=null;
+        try {
+            refreshTable(); if(saveFailed)return false;
+            expiryhero.storage.StorageCoordinator.protectedBackup();
+            stage=expiryhero.storage.StorageCoordinator.stage();
+            new InventoryFileManager(stage.resolve("inventory.txt")).save(new InventoryManager());
+            waste.FileManager.saveHistory(new waste.WasteTracker(),new java.util.IdentityHashMap<waste.UsageRecord,LocalDate>(),stage.resolve("waste_history.txt"));
+            expiryhero.storage.StorageCoordinator.commit(stage);
+        } catch(Exception ex) {
+            JOptionPane.showMessageDialog(this,InventoryLanguage.pick("Reset failed. Records were not cleared in memory. Backup may exist.","Tetapan semula gagal.","重置失败。内存记录未清空。","மீட்டமைப்பு தோல்வியடைந்தது.")+"\n"+ex.getMessage());return false;
+        } finally {expiryhero.storage.StorageCoordinator.cleanup(stage);}
+        while(inventory.getCount()>0){FoodItem f=inventory.getFoodAt(0);inventory.deleteFood(f.getName(),f.getExpiryDate());}
+        wastePanel.clearRecords(); aiPanel.resetResponse(); refreshTable(); wastePanel.refresh(); aiPanel.refresh(); return true;
     }
 
     private void refreshTable() {
         if (storageReady) {
-            try { storage.save(inventory); }
-            catch (IOException ex) { JOptionPane.showMessageDialog(this, "Inventory changes are in memory but NOT saved. Keep the application open and retry using Check Expiry.\n" + ex.getMessage(), "Save failed", JOptionPane.ERROR_MESSAGE); }
+            java.nio.file.Path stage = null;
+            try {
+                stage = expiryhero.storage.StorageCoordinator.stage();
+                new InventoryFileManager(stage.resolve("inventory.txt")).save(inventory);
+                wastePanel.writeHistory(stage.resolve("waste_history.txt"));
+                expiryhero.storage.StorageCoordinator.commit(stage);
+                saveFailed = false;
+            } catch (IOException | waste.DataFileException ex) {
+                saveFailed = true;
+                JOptionPane.showMessageDialog(this, InventoryLanguage.t("Save incomplete. Keep the application open and retry using Check Expiry.") + "\n" + ex.getMessage(), InventoryLanguage.t("Storage error"), JOptionPane.ERROR_MESSAGE);
+            } finally { expiryhero.storage.StorageCoordinator.cleanup(stage); }
         }
         ArrayList<FoodItem> foods = getFoods();
         inventoryPanel.showFoods(foods);
@@ -264,30 +309,30 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         try {
             String name = foodFormPanel.getFoodName();
             if (name.isEmpty()) {
-                throw new IllegalArgumentException("Food name cannot be empty.");
+                throw new IllegalArgumentException(InventoryLanguage.t("Food name cannot be empty."));
             }
             int quantity = Integer.parseInt(foodFormPanel.getQuantityText());
             if (quantity <= 0) {
-                throw new IllegalArgumentException("Quantity must be greater than zero.");
+                throw new IllegalArgumentException(InventoryLanguage.t("Quantity must be greater than zero."));
             }
             LocalDate expiryDate = LocalDate.parse(foodFormPanel.getExpiryText());
             FoodItem existing = inventory.searchFood(name, expiryDate);
             if (existing != null && (long) existing.getQuantity() + quantity > Integer.MAX_VALUE) {
-                throw new IllegalArgumentException("Quantity is too large.");
+                throw new IllegalArgumentException(InventoryLanguage.t("Quantity is too large."));
             }
             if (!inventory.addFood(new FoodItem(name, quantity, expiryDate))) {
-                JOptionPane.showMessageDialog(this, "Inventory is full (100 records).");
+                JOptionPane.showMessageDialog(this, InventoryLanguage.t("Inventory is full (100 records)."));
                 return;
             }
             refreshTable();
             foodFormPanel.clearFields();
-            JOptionPane.showMessageDialog(this, "Food added successfully!");
+            JOptionPane.showMessageDialog(this, InventoryLanguage.t("Food added successfully!"));
         } catch (NumberFormatException ex) {
             JOptionPane.showMessageDialog(this,
-                    "Please enter a valid whole number for quantity.");
+                    InventoryLanguage.t("Please enter a valid whole number for quantity."));
         } catch (DateTimeParseException ex) {
             JOptionPane.showMessageDialog(this,
-                    "Please use YYYY-MM-DD for expiry date.");
+                    InventoryLanguage.t("Please use YYYY-MM-DD for expiry date."));
         } catch (IllegalArgumentException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
@@ -296,78 +341,79 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
     private void removeFood() {
         int row = inventoryPanel.getSelectedModelRow();
         if (row == -1) {
-            JOptionPane.showMessageDialog(this, "Please select a food item to remove.");
+            JOptionPane.showMessageDialog(this, InventoryLanguage.t("Please select a food item to remove."));
             return;
         }
         int confirm = JOptionPane.showConfirmDialog(this,
-                "Are you sure you want to remove this food?",
-                "Confirm Removal", JOptionPane.YES_NO_OPTION);
+                InventoryLanguage.t("Are you sure you want to remove this food?"),
+                InventoryLanguage.t("Confirm Removal"), JOptionPane.YES_NO_OPTION);
         if (confirm != JOptionPane.YES_OPTION) return;
         FoodItem selected = inventory.getFoodAt(row);
         if (selected == null || !inventory.deleteFood(selected.getName(), selected.getExpiryDate())) return;
         refreshTable();
-        JOptionPane.showMessageDialog(this, "Food removed successfully!");
+        JOptionPane.showMessageDialog(this, InventoryLanguage.t("Food removed successfully!"));
     }
 
     private void updateQuantity() {
         FoodItem selected = inventory.getFoodAt(inventoryPanel.getSelectedModelRow());
         if (selected == null) {
-            JOptionPane.showMessageDialog(this, "Please select a food item first.");
+            JOptionPane.showMessageDialog(this, InventoryLanguage.t("Please select a food item first."));
             return;
         }
         String input = JOptionPane.showInputDialog(this,
-                "Enter new quantity for " + selected.getName(), selected.getQuantity());
+                InventoryLanguage.t("Enter new quantity for ") + selected.getName(), selected.getQuantity());
         if (input == null) return;
         try {
             int quantity = Integer.parseInt(input.trim());
             if (quantity <= 0) throw new NumberFormatException();
             if (inventory.updateQuantity(selected.getName(), selected.getExpiryDate(), quantity)) {
                 refreshTable();
-                JOptionPane.showMessageDialog(this, "Quantity updated successfully!");
+                JOptionPane.showMessageDialog(this, InventoryLanguage.t("Quantity updated successfully!"));
             }
         } catch (NumberFormatException ex) {
-            JOptionPane.showMessageDialog(this, "Enter a positive whole number.");
+            JOptionPane.showMessageDialog(this, InventoryLanguage.t("Enter a positive whole number."));
         }
     }
 
     private void updateExpiryDate() {
         FoodItem selected = inventory.getFoodAt(inventoryPanel.getSelectedModelRow());
         if (selected == null) {
-            JOptionPane.showMessageDialog(this, "Please select a food item first.");
+            JOptionPane.showMessageDialog(this, InventoryLanguage.t("Please select a food item first."));
             return;
         }
         LocalDate oldDate = selected.getExpiryDate();
         JTextField dateField = new JTextField(oldDate.toString(), 12);
-        JButton calendar = new JButton("Choose Date");
+        JButton calendar = new JButton(InventoryLanguage.t("Choose Date"));
         calendar.addActionListener(e -> showExpiryCalendar(calendar, dateField));
         JPanel input = new JPanel(new BorderLayout(8, 8));
-        input.add(new JLabel("New expiry date (YYYY-MM-DD)"), BorderLayout.NORTH);
+        input.add(new JLabel(InventoryLanguage.t("New expiry date (YYYY-MM-DD)")), BorderLayout.NORTH);
         input.add(dateField, BorderLayout.CENTER);
         input.add(calendar, BorderLayout.EAST);
         JPanel form = new JPanel(new BorderLayout(0, 10));
-        form.add(new JLabel(selected.getName() + " | Quantity: " + selected.getQuantity()
-                + " | Current expiry: " + oldDate), BorderLayout.NORTH);
+        form.add(new JLabel(selected.getName() + " | " + InventoryLanguage.t("Quantity") + ": " + selected.getQuantity()
+                + " | " + InventoryLanguage.t("Current expiry: ") + oldDate), BorderLayout.NORTH);
         form.add(input, BorderLayout.CENTER);
-        form.add(new JLabel("Correct the recorded date using the food label."), BorderLayout.SOUTH);
-        while (JOptionPane.showConfirmDialog(this, form, "Update Expiry Date",
+        form.add(new JLabel(InventoryLanguage.t("Correct the recorded date using the food label.")), BorderLayout.SOUTH);
+        InventoryLanguage.apply(form);
+        while (JOptionPane.showConfirmDialog(this, form, InventoryLanguage.t("Update Expiry Date"),
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
             LocalDate newDate;
             try { newDate = LocalDate.parse(dateField.getText().trim()); }
             catch (DateTimeParseException ex) {
-                JOptionPane.showMessageDialog(this, "Enter a valid date in YYYY-MM-DD format.");
+                JOptionPane.showMessageDialog(this, InventoryLanguage.t("Enter a valid date in YYYY-MM-DD format."));
                 continue;
             }
             if (newDate.equals(oldDate)) return;
             FoodItem target = inventory.searchFood(selected.getName(), newDate);
             if (target != null && JOptionPane.showConfirmDialog(this,
-                    "A batch with this date already exists. Merge the quantities?",
-                    "Merge batches", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+                    InventoryLanguage.t("A batch with this date already exists. Merge the quantities?"),
+                    InventoryLanguage.t("Merge batches"), JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
             if (!inventory.updateExpiryDate(selected.getName(), oldDate, newDate, target != null)) {
-                JOptionPane.showMessageDialog(this, "Update failed. Check the batch and total quantity.");
+                JOptionPane.showMessageDialog(this, InventoryLanguage.t("Update failed. Check the batch and total quantity."));
                 return;
             }
             refreshTable();
-            JOptionPane.showMessageDialog(this, "Expiry date updated successfully!");
+            JOptionPane.showMessageDialog(this, InventoryLanguage.t("Expiry date updated successfully!"));
             return;
         }
     }
@@ -452,7 +498,7 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
             }
         }
         JOptionPane.showMessageDialog(this,
-                "Expiry Check Results\n\nExpired: " + expired
-                + "\nExpiring Soon: " + soon + "\nFresh: " + fresh);
+                InventoryLanguage.t("Expiry Check Results") + "\n\n" + InventoryLanguage.t("Expired") + ": " + expired
+                + "\n" + InventoryLanguage.t("Expiring Soon") + ": " + soon + "\n" + InventoryLanguage.t("Fresh") + ": " + fresh);
     }
 }

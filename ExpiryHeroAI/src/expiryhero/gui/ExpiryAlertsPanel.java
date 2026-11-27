@@ -21,7 +21,7 @@ public class ExpiryAlertsPanel extends RoundedPanel {
     private final List<FoodItem> alerts = new ArrayList<>();
     private int currentIndex = 0;
 
-    private final JLabel counterLabel = new JLabel("0 of 0");
+    private final JLabel counterLabel = new JLabel("0 / 0");
     private final JLabel messageLabel = new JLabel();
     private final JTextArea detailArea = new JTextArea();
     private final JButton previousButton = new JButton("< Previous");
@@ -109,31 +109,33 @@ public class ExpiryAlertsPanel extends RoundedPanel {
 
     private void showCurrentAlert() {
         if (alerts.isEmpty()) {
-            counterLabel.setText("0 of 0");
-            messageLabel.setText("No urgent expiry alerts.");
+            counterLabel.setText("0 / 0");
+            messageLabel.setText(InventoryLanguage.pick("No urgent expiry alerts.","Tiada amaran luput segera.","没有紧急到期提醒。","அவசர காலாவதி எச்சரிக்கைகள் இல்லை."));
             messageLabel.setForeground(Theme.DARK_GREEN);
-            detailArea.setText("Your food inventory has no items requiring attention.");
+            detailArea.setText(InventoryLanguage.pick("Your food inventory has no items requiring attention.","Tiada makanan yang memerlukan perhatian.","库存中没有需要注意的食物。","கவனம் தேவைப்படும் உணவு இல்லை."));
         } else {
             FoodItem food = alerts.get(currentIndex);
             long days = ChronoUnit.DAYS.between(LocalDate.now(), food.getExpiryDate());
             String name = food.getName();
             if (days < 0) {
-                messageLabel.setText(name + " expired " + Math.abs(days) + " day(s) ago!");
+                messageLabel.setText(InventoryLanguage.pick(name + " expired " + Math.abs(days) + " day(s) ago!",name+" telah luput "+Math.abs(days)+" hari lalu!",name+" 已过期 "+Math.abs(days)+" 天！",name+" காலாவதியாகி "+Math.abs(days)+" நாட்கள்!"));
                 messageLabel.setForeground(Theme.RED);
-                detailArea.setText("Review the date label and follow food-safety guidance.");
+                detailArea.setText(InventoryLanguage.pick("Review the date label and follow food-safety guidance.","Semak label tarikh dan ikuti panduan keselamatan makanan.","请检查日期标签并遵循食品安全指南。","தேதி லேபிளைச் சரிபார்த்து உணவுப் பாதுகாப்பு வழிகாட்டுதலைப் பின்பற்றவும்."));
             } else if (days == 0) {
-                messageLabel.setText(name + " expires today!");
+                messageLabel.setText(InventoryLanguage.pick(name + " expires today!",name+" luput hari ini!",name+" 今天到期！",name+" இன்று காலாவதியாகிறது!"));
                 messageLabel.setForeground(Theme.ORANGE);
-                detailArea.setText("Check its condition and use it today if safe.");
+                detailArea.setText(InventoryLanguage.pick("Check its condition and use it today if safe.","Semak keadaan dan gunakan hari ini jika selamat.","检查食物状况，安全的话今天使用。","நிலையைச் சரிபார்த்து பாதுகாப்பாக இருந்தால் இன்று பயன்படுத்தவும்."));
             } else {
-                messageLabel.setText(name + " expires in " + days + " day(s)!");
+                messageLabel.setText(InventoryLanguage.pick(name + " expires in " + days + " day(s)!",name+" akan luput dalam "+days+" hari!",name+" 将在 "+days+" 天后到期！",name+" இன்னும் "+days+" நாட்களில் காலாவதியாகும்!"));
                 messageLabel.setForeground(Theme.ORANGE);
-                detailArea.setText("Plan to use it soon to reduce food waste.");
+                detailArea.setText(InventoryLanguage.pick("Plan to use it soon to reduce food waste.","Rancang untuk menggunakannya segera bagi mengurangkan pembaziran.","计划尽快使用以减少食物浪费。","உணவு வீணாவதைக் குறைக்க விரைவில் பயன்படுத்த திட்டமிடுங்கள்."));
             }
-            counterLabel.setText((currentIndex + 1) + " of " + alerts.size());
+            counterLabel.setText((currentIndex + 1) + " / " + alerts.size());
         }
         previousButton.setEnabled(currentIndex > 0 && !alerts.isEmpty());
         nextButton.setEnabled(currentIndex < alerts.size() - 1);
+        InventoryLanguage.font(messageLabel,messageLabel.getText());
+        InventoryLanguage.font(detailArea,detailArea.getText());
         revalidate();
         repaint();
     }

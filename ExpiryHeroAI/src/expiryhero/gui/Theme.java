@@ -30,7 +30,24 @@ public final class Theme {
     public static final Font BODY_FONT = new Font("Segoe UI",Font.PLAIN,14);
     public static final Font BUTTON_FONT = new Font("Segoe UI",Font.BOLD,14);
     public static final Font COUNTER_FONT = new Font("Segoe UI",Font.BOLD,36);
+    // Choose a font that can display the actual text, not just the locale.
+    public static Font displayFont(String text, int style, int size) {
+        String[] preferred;
+        if (text.codePoints().anyMatch(c -> c >= 0x0B80 && c <= 0x0BFF)) {
+            preferred = new String[]{"Nirmala UI Semilight", "Nirmala UI", "Latha", "Noto Sans Tamil", "Dialog"};
+        } else if (text.codePoints().anyMatch(c -> Character.UnicodeScript.of(c) == Character.UnicodeScript.HAN)) {
+            preferred = new String[]{"Microsoft YaHei UI", "Microsoft YaHei", "SimSun", "Noto Sans CJK SC", "Dialog"};
+        } else {
+            preferred = new String[]{"Segoe UI", "Dialog"};
+        }
+        for (String name : preferred) {
+            Font f = new Font(name, style, size);
+            if (f.canDisplayUpTo(text) == -1) return f;
+        }
+        for (Font installed : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getAllFonts()) {
+            Font f = installed.deriveFont(style, (float) size);
+            if (f.canDisplayUpTo(text) == -1) return f;
+        }
+        return new Font(Font.DIALOG, style, size);
+    }
 }
-
-
-

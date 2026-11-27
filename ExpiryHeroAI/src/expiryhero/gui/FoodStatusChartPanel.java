@@ -72,9 +72,10 @@ public class FoodStatusChartPanel extends RoundedPanel {
 
     private void refreshLabels() {
         int total = fresh + soon + expired;
-        freshLegend.setText("Fresh: " + fresh + " (" + percentage(fresh, total) + "%)");
-        soonLegend.setText("Expiring Soon: " + soon + " (" + percentage(soon, total) + "%)");
-        expiredLegend.setText("Expired: " + expired + " (" + percentage(expired, total) + "%)");
+        freshLegend.setText(InventoryLanguage.t("Fresh")+": " + fresh + " (" + percentage(fresh, total) + "%)");
+        soonLegend.setText(InventoryLanguage.t("Expiring Soon")+": " + soon + " (" + percentage(soon, total) + "%)");
+        expiredLegend.setText(InventoryLanguage.t("Expired")+": " + expired + " (" + percentage(expired, total) + "%)");
+        for(JLabel l:new JLabel[]{freshLegend,soonLegend,expiredLegend}) InventoryLanguage.font(l,l.getText());
     }
 
     private static int percentage(int value, int total) {
@@ -147,7 +148,8 @@ public class FoodStatusChartPanel extends RoundedPanel {
             FontMetrics fm = g2.getFontMetrics();
             g2.drawString(number, cx - fm.stringWidth(number) / 2, cy + 2);
             g2.setFont(new Font("Segoe UI", Font.PLAIN, 10));
-            String caption = "Items";
+            String caption = InventoryLanguage.pick("Items","Item","件","பொருட்கள்");
+            g2.setFont(Theme.displayFont(caption,Font.PLAIN,10));
             fm = g2.getFontMetrics();
             g2.drawString(caption, cx - fm.stringWidth(caption) / 2, cy + 17);
             g2.dispose();
