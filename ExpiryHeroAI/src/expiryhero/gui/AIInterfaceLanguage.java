@@ -5,6 +5,9 @@ import java.util.*;
 final class AIInterfaceLanguage {
  private static final Map<String,String[]> M=new HashMap<>();
  static {
+ M.put("Match selected language",new String[]{"Match selected language","Padankan bahasa pilihan","匹配所选语言","தேர்ந்தெடுத்த மொழிக்கு ஏற்ப"});
+ M.put("Selected ingredients only",new String[]{"Selected ingredients only","Bahan dipilih sahaja","仅使用所选食材","தேர்ந்தெடுத்த பொருட்கள் மட்டும்"});
+ M.put("Use only checked inventory foods and basic seasonings. If none are checked, AI chooses from inventory.",new String[]{"Use only checked inventory foods and basic seasonings. If none are checked, AI chooses from inventory.","Gunakan bahan dipilih dan perasa asas sahaja. Jika tiada pilihan, AI memilih daripada inventori.","仅使用勾选的库存食材及基本调味料。若未勾选，AI 自动选择库存食材。","தேர்ந்தெடுத்த பொருட்களையும் அடிப்படை சுவையூட்டிகளையும் மட்டும் பயன்படுத்தவும். தேர்வு இல்லையெனில் AI இருப்பிலிருந்து தேர்வு செய்யும்."});
  M.put("Select required foods, or leave empty for AI to choose.",new String[]{"Select required foods, or leave empty for AI to choose.","Pilih bahan yang diperlukan atau biarkan kosong untuk pilihan AI.","选择所需食材，或留空让 AI 自动选择。","தேவையான பொருட்களைத் தேர்ந்தெடுக்கவும் அல்லது AI தேர்வு செய்ய விடவும்."});
  M.put("No eligible ingredients",new String[]{"No eligible ingredients","Tiada bahan yang sesuai","没有符合条件的食材","பொருத்தமான பொருட்கள் இல்லை"});
  M.put("Add in-date food to your inventory.",new String[]{"Add in-date food to your inventory.","Tambah makanan belum luput ke inventori.","请添加未过期食物。","காலாவதியாகாத உணவைச் சேர்க்கவும்."});
@@ -130,6 +133,7 @@ final class AIInterfaceLanguage {
  M.put("Mark as Donated",new String[]{"Mark as Donated","Tandakan Diderma","标记为已捐赠","நன்கொடையாகக் குறி"});
  }
  static String text(String s){if(s==null)return null;String[] a=M.get(s);return a==null?s:InventoryLanguage.pick(a[0],a[1],a[2],a[3]);}
+ static String languageCode(){return InventoryLanguage.pick("en","ms","zh","ta");}
  static String recipeLanguage(){return InventoryLanguage.pick("English","Bahasa Melayu","Simplified Chinese","Tamil");}
  static String stockDetail(int q,long days,String status){return InventoryLanguage.pick(q+" units | "+days+" day(s) left",q+" unit | "+days+" hari lagi",q+" 件 | 剩余 "+days+" 天",q+" அலகுகள் | "+days+" நாட்கள் மீதம்")+"\n"+InventoryLanguage.t(status);}
  static void apply(Component c){
