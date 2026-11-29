@@ -254,6 +254,14 @@ public class WasteTrackerPanel extends JPanel {
     }
 
     public void recordCooked(FoodItem[] batches, int[] amounts) throws InvalidRecordException {
+        recordUsedBatches(batches,amounts,null);
+    }
+    public void recordDonation(FoodItem[] batches,int[] amounts,String recipient) throws InvalidRecordException {
+        if(recipient==null||recipient.trim().isEmpty()) throw new IllegalArgumentException("Recipient required");
+        recordUsedBatches(batches,amounts,recipient);
+    }
+    private void recordUsedBatches(FoodItem[] batches,int[] amounts,String recipient) throws InvalidRecordException {
+        String donationId=java.util.UUID.randomUUID().toString();
         if (!historyReady) throw new InvalidRecordException(InventoryLanguage.t("Waste history is unavailable."));
         if(batches.length!=amounts.length) throw new IllegalArgumentException("Invalid quantities.");
         java.util.Set<FoodItem> seen=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<FoodItem,Boolean>());
@@ -262,7 +270,7 @@ public class WasteTrackerPanel extends JPanel {
         for(int i=0;i<batches.length;i++){
             FoodItem f=batches[i]; int n=amounts[i];
             if(f==null || inventory.searchFood(f.getName(),f.getExpiryDate())!=f || !seen.add(f) || n<0 || n>f.getQuantity() || "Expired".equals(f.getStatus())) throw new IllegalArgumentException("Stock changed. Please regenerate.");
-            if(n>0){total+=n; records.add(new UsedRecord(f.getName(),n,LocalDate.now().toString()));}
+            if(n>0){total+=n; records.add(recipient==null?new UsedRecord(f.getName(),n,LocalDate.now().toString()):new waste.DonationRecord(f.getName(),n,LocalDate.now().toString(),recipient,donationId,f.getDaysUntilExpiry()<=3));}
         }
         if(records.isEmpty()) throw new IllegalArgumentException("Confirm at least one consumed unit.");
         if(total>Integer.MAX_VALUE) throw new IllegalArgumentException(InventoryLanguage.t("Usage total is too large."));

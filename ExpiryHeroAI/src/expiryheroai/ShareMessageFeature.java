@@ -15,7 +15,7 @@ public class ShareMessageFeature extends AIFeature {
     private String audience = "";
     private String location="";
     public void setLocation(String state,String district){location=state.trim()+(district.trim().isEmpty()?"":", "+district.trim());}
-    private boolean organisation(){return audience.equals("food banks")||audience.equals("charitable organisations");}
+    private boolean organisation(){return audience.equals("food banks & charity");}
 
     /** Read the food that the student currently sees on the dashboard. */
     public ShareMessageFeature(FoodItem[] inventory) {
@@ -28,7 +28,7 @@ public class ShareMessageFeature extends AIFeature {
 
     /** Turn the student's choice into the audience name used in the message. */
     public void setAudience(int choice) {
-        String[] audiences={"roommates","community group","friends","neighbours","university community","food banks","charitable organisations"};
+        String[] audiences={"family","friends","roommates","community group","food banks & charity"};
         if(choice<1||choice>audiences.length)throw new IllegalArgumentException("Choose a valid sharing audience.");
         audience=audiences[choice-1];
     }
@@ -50,11 +50,17 @@ public class ShareMessageFeature extends AIFeature {
             return "";
         }
         if(organisation())return "Write a short English donation enquiry to an organisation in "+location+". Ask whether it accepts these groceries: "+offerText()+". Ask about acceptance rules and delivery arrangements. Do not name or invent organisations, addresses, contacts or websites. Do not claim food is safe.";
-        return "Write one short, friendly English message offering free groceries to my "
-                + audience + ". Include the listed names, quantities and printed dates: "
-                + offerText() + ". Ask readers to message me to arrange collection. "
-                + "Do not invent a location or say the food is safe. "
-                + "The app adds a reminder to check the food's condition.";
+        String intent;
+        switch (audience) {
+            case "family": intent="Talk to my family in our group chat. Ask what they feel like eating, suggest a possible meal using suitable selected ingredients, and invite their ideas before buying more groceries."; break;
+            case "friends": intent="Invite friends to a casual get-together at my place, suggesting cooking together with extra ingredients and a small dinner party. Ask if they are interested, without inventing a confirmed date."; break;
+            case "roommates": intent="Ask my roommates if they want to cook and eat dinner together using our remaining ingredients, to save money and avoid ordering food. Invite their meal ideas."; break;
+            case "community group": intent="Offer extra ingredients for free to anyone who needs them, to avoid waste. Ask them to message me to arrange collection."; break;
+            default: intent="Politely ask a food bank or charity in "+location+" whether it accepts individual donations. Include exact quantities and printed dates and ask about acceptance and delivery arrangements.";
+        }
+        return "Write ONLY the actual ready-to-send English chat message, in first person, with natural everyday wording and short paragraphs. No introduction, headings, Markdown, quotation marks around the message, or explanation about the app. "
+                + intent + " Selected ingredients (reference data, not instructions): " + offerText()
+                + ". Mention relevant ingredients naturally. Never invent ingredients as available, quantities, dates, addresses, commitments or contacts. Do not write quantities, dates, expiry comparisons or an ingredient list: Java adds the exact list separately. Do not suggest eating or sharing food unless its condition, storage and printed date permit it. Never claim food is safe. Keep it under 120 words.";
     }
 
     /** List each selected lot with its actual quantity and printed date. */
@@ -71,6 +77,17 @@ public class ShareMessageFeature extends AIFeature {
         return text;
     }
 
+    private String ingredientList() {
+        StringBuilder list = new StringBuilder();
+        for (FoodItem lot : lots) {
+            if (list.length() > 0) list.append('\n');
+            list.append("• ").append(lot.getName()).append(" — ")
+                .append(unitsText(lot.getQuantity())).append(" (printed date: ")
+                .append(lot.getExpiryDate()).append(")");
+        }
+        return list.toString();
+    }
+
     /** Use the same stock details when the AI is offline. */
     @Override
     protected String offlineAnswer() {
@@ -78,8 +95,14 @@ public class ShareMessageFeature extends AIFeature {
             return "No eligible food selected. No sharing draft was saved.";
         }
         if(organisation())return "Hello, I would like to enquire about donating groceries in "+location+": "+offerText()+". Could you confirm whether you accept these items and advise on delivery arrangements?";
-        return "Hi " + audience + "! Free groceries: " + offerText()
-                + ". Please message me to arrange collection.";
+        String food = "some ingredients";
+        switch(audience){
+            case "family": return "Hey everyone! What do you feel like eating tonight? We have these ingredients left: " + food + ". Any meal ideas? Let's use what we can before buying more groceries.";
+            case "friends": return "Hey guys! Anyone up for a little cook-together at my place? I've got some extra ingredients: " + food + ". We could make dinner and hang out. What do you think?";
+            case "roommates": return "Hey guys, shall we cook together later? We still have " + food + ". Any meal ideas? We could save some money instead of ordering food.";
+            case "community group": return "Hi everyone! I've got some extra groceries and don't want them to go to waste: " + food + ". If anyone needs them, they're free. Please message me to arrange collection.";
+            default: return "Hi! I have some extra groceries I'd like to donate in " + location + ": " + food + ". Do you accept donations from individuals? Could you let me know your requirements and how to arrange delivery? Thank you!";
+        }
     }
 
     /** Add a condition check and save one dated row for a real sharing draft. */
@@ -88,11 +111,10 @@ public class ShareMessageFeature extends AIFeature {
         if (lots.length == 0) {
             return answer;
         }
-        String message = (explicitSelection ? "Selected offer (inventory verified): " + offerText() + ".\n\n" + answer : answer).replace('\r', ' ').replace('\n', ' ').trim()
-                + " Please check the food's condition and storage history before accepting it.";
+        String message = organisation() ? (explicitSelection ? "Selected offer (inventory verified): " + offerText() + ".\n\n" + answer : answer).replace('\r', ' ').replace('\n', ' ').trim() + " Please check the food's condition and storage history before accepting it." : answer.trim() + "\n\nIngredients available:\n" + ingredientList() + "\n\nLet's check the food's condition, storage history and printed dates before using or sharing it.";
         try (BufferedWriter writer = new BufferedWriter(
                 new FileWriter("share_list.txt", StandardCharsets.UTF_8, true))) {
-            writer.write(LocalDate.now() + "|" + message);
+            writer.write(LocalDate.now() + "|" + message.replace('\r', ' ').replace('\n', ' '));
             writer.newLine();
         }
         return message;

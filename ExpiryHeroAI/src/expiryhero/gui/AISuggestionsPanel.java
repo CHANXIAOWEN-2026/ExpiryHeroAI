@@ -39,9 +39,9 @@ public class AISuggestionsPanel extends JPanel {
     private final JLabel locationLabel=new JLabel("State / Federal territory"), districtLabel=new JLabel("City / District (optional)");
     private final JComboBox<String> location=new JComboBox<>(new String[]{"Select location","Kuala Lumpur","Selangor","Putrajaya","Johor","Kedah","Kelantan","Melaka","Negeri Sembilan","Pahang","Penang","Perak","Perlis","Sabah","Sarawak","Terengganu","Labuan"});
     private final JTextField district=new JTextField();
-    private boolean organisationAudience(){return audience.getSelectedIndex()==5;}
+    private boolean organisationAudience(){return audience.getSelectedIndex()==4;}
     private void syncSharingLocation(){boolean show=feature.getSelectedIndex()==2&&organisationAudience();for(JComponent c:new JComponent[]{locationLabel,location,districtLabel,district}){c.setVisible(show);c.setEnabled(show&&generate.isEnabled());}}
-    private final JComboBox<String> audience = new JComboBox<>(new String[]{"Roommates", "Community group", "Friends", "Neighbours", "University community", "Food Banks & Charities"});
+    private final JComboBox<String> audience = new JComboBox<>(new String[]{"Family", "Friends", "Roommates", "Community Group", "Food Banks & Charity"});
     private final JComboBox<String> mode = new JComboBox<>(new String[]{"All available ingredients", "Expiring soon only", "Fresh ingredients only"});
     private final JButton minus = new JButton("-"), plus = new JButton("+");
     private final JSpinner servings = new JSpinner(new SpinnerNumberModel(1,1,20,1));
@@ -269,6 +269,11 @@ public class AISuggestionsPanel extends JPanel {
                         }
                     } else if(task instanceof DonationRecommendationFeature) {
                         showDonationCards((DonationRecommendationFeature)task,text);
+                    } else if(task instanceof ShareMessageFeature) {
+                        int newline=text.indexOf('\n');
+                        String body=newline<0?text:text.substring(newline+1).trim();
+                        formatResponse("\n"+body.replace("Ingredients available:","**Ingredients available:**"));
+                        copyText=body; copy.setEnabled(true);
                     } else if(task instanceof WasteCoachFeature) {
                         showWasteCoach((WasteCoachFeature)task,text);
                     } else {
@@ -315,12 +320,30 @@ public class AISuggestionsPanel extends JPanel {
             buttons.add(donationButton("View Location",()->openDonationUrl("https://www.google.com/maps/search/?api=1&query="+java.net.URLEncoder.encode(c.name+" "+c.address,java.nio.charset.StandardCharsets.UTF_8)),!c.address.equals(DonationRecommendationFeature.UNKNOWN)));
             buttons.add(donationButton("Copy Contact",()->{try{Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(c.text()),null);}catch(Exception ex){JOptionPane.showMessageDialog(this,"Clipboard unavailable.");}},true));
             buttons.add(donationButton("View Source",()->openDonationUrl(c.source),DonationRecommendationFeature.safeUrl(c.source)));card.add(buttons);card.add(Box.createVerticalStrut(8));
+            JButton message=donationButton("Generate Donation Message",()->showDonationMessage(c),true);
+            message.setAlignmentX(Component.LEFT_ALIGNMENT);message.setMaximumSize(new Dimension(Integer.MAX_VALUE,42));donationActions.add(message);card.add(message);card.add(Box.createVerticalStrut(8));
             JButton donated=donationButton("Mark as Donated",()->confirmDonation(c.name),true);style(donated,Theme.GREEN);donated.setAlignmentX(Component.LEFT_ALIGNMENT);donated.setMaximumSize(new Dimension(Integer.MAX_VALUE,42));donationActions.add(donated);card.add(donated);stack.add(card);stack.add(Box.createVerticalStrut(10));
         }
         GridBagConstraints gc=new GridBagConstraints();gc.gridx=0;gc.gridy=0;gc.weightx=1;gc.fill=GridBagConstraints.HORIZONTAL;gc.anchor=GridBagConstraints.NORTH;gc.insets=new Insets(8,8,8,8);cards.add(stack,gc);gc.gridy=1;gc.weighty=1;cards.add(Box.createGlue(),gc);
         responseScroll.setViewportView(cards);responseScroll.getViewport().setViewPosition(new Point(0,0));saveRecipe.setEnabled(true);
         responseScroll.getViewport().addComponentListener(new java.awt.event.ComponentAdapter(){@Override public void componentResized(java.awt.event.ComponentEvent e){if(responseScroll.getViewport().getView()!=cards){responseScroll.getViewport().removeComponentListener(this);return;}invalidateWasteTree(cards);cards.revalidate();cards.repaint();}});
     }
+    private void showDonationMessage(DonationRecommendationFeature.Centre centre){
+        if(donationOffer==null||!generate.isEnabled())return;
+        final FoodItem[] offer=donationOffer;
+        for(FoodItem item:offer){FoodItem current=inventory.searchFood(item.getName(),item.getExpiryDate());if(current==null||current.getQuantity()<item.getQuantity()||"Expired".equals(current.getStatus())){JOptionPane.showMessageDialog(this,"Stock changed or expired. Search again.");return;}}
+        final DonationMessageFeature task=new DonationMessageFeature(centre.name,centre.policy,offer);
+        JDialog dialog=new JDialog(SwingUtilities.getWindowAncestor(this),"Donation Message",Dialog.ModalityType.APPLICATION_MODAL);
+        JPanel body=new JPanel(new BorderLayout(10,10));body.setBorder(BorderFactory.createEmptyBorder(16,16,16,16));body.setBackground(Color.WHITE);
+        JLabel heading=label("Personalised Donation Message",20,purple);body.add(heading,BorderLayout.NORTH);
+        JTextArea draft=area();draft.setEditable(false);draft.setText("Generating donation enquiry...");JScrollPane scroll=new JScrollPane(draft);styleScrollBar(scroll);body.add(scroll,BorderLayout.CENTER);
+        JPanel bottom=transparent(new BorderLayout(6,6));JLabel source=label("Preparing message...",12,Theme.GREEN);bottom.add(source,BorderLayout.NORTH);
+        JPanel actions=transparent(new GridLayout(1,2,8,0));JButton copyMessage=new JButton("Copy Message"),close=new JButton("Close");style(copyMessage,Theme.GREEN);style(close,purple);copyMessage.setEnabled(false);actions.add(copyMessage);actions.add(close);bottom.add(actions,BorderLayout.SOUTH);body.add(bottom,BorderLayout.SOUTH);
+        copyMessage.addActionListener(e->{try{Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(draft.getText()),null);}catch(Exception ex){JOptionPane.showMessageDialog(dialog,"Clipboard unavailable.");}});close.addActionListener(e->dialog.dispose());
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);dialog.setContentPane(body);dialog.setSize(650,470);dialog.setLocationRelativeTo(this);
+        new SwingWorker<DonationMessageFeature.Draft,Void>(){protected DonationMessageFeature.Draft doInBackground(){return task.generate();}protected void done(){if(!dialog.isDisplayable())return;try{DonationMessageFeature.Draft value=get();draft.setText(value.text);source.setText(value.source);}catch(Exception ex){draft.setText(task.localDraft());source.setText("Offline template");}draft.setCaretPosition(0);draft.setEditable(true);copyMessage.setEnabled(true);}}.execute();dialog.setVisible(true);
+    }
+
     private void confirmDonation(String centre){
         if(donationOffer==null||!generate.isEnabled())return;
         FoodItem[] offer=donationOffer;FoodItem[] batches=new FoodItem[offer.length];JSpinner[] quantities=new JSpinner[offer.length];
@@ -333,7 +356,7 @@ public class AISuggestionsPanel extends JPanel {
         }
         JPanel dialog=new JPanel(new BorderLayout(0,8));dialog.add(new JLabel("Confirm actual units already donated to "+centre),BorderLayout.NORTH);JScrollPane scroll=new JScrollPane(rows);scroll.setPreferredSize(new Dimension(480,Math.min(300,Math.max(80,rows.getPreferredSize().height+12))));dialog.add(scroll,BorderLayout.CENTER);dialog.add(new JLabel("Records as USED and deducts inventory. Confirm only after donation."),BorderLayout.SOUTH);
         if(JOptionPane.showConfirmDialog(this,dialog,"Confirm Donation",JOptionPane.OK_CANCEL_OPTION)!=JOptionPane.OK_OPTION)return;
-        try{int[] amounts=new int[offer.length];for(int i=0;i<amounts.length;i++){quantities[i].commitEdit();amounts[i]=(Integer)quantities[i].getValue();}waste.recordCooked(batches,amounts);donationOffer=null;for(JButton button:donationActions)button.setEnabled(false);shareAmounts.clear();shareSafe.setSelected(false);refresh();status.setText("Donation recorded | Inventory updated");JOptionPane.showMessageDialog(this,"Donation recorded as USED in Waste Tracker.");}catch(Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Cannot record donation",JOptionPane.WARNING_MESSAGE);}
+        try{int[] amounts=new int[offer.length];for(int i=0;i<amounts.length;i++){quantities[i].commitEdit();amounts[i]=(Integer)quantities[i].getValue();}waste.recordDonation(batches,amounts,centre);donationOffer=null;for(JButton button:donationActions)button.setEnabled(false);shareAmounts.clear();shareSafe.setSelected(false);refresh();status.setText("Donation recorded | Inventory updated");JOptionPane.showMessageDialog(this,"Donation recorded as USED in Waste Tracker.");}catch(Exception ex){JOptionPane.showMessageDialog(this,ex.getMessage(),"Cannot record donation",JOptionPane.WARNING_MESSAGE);}
     }
 
     private void confirmCooked() {

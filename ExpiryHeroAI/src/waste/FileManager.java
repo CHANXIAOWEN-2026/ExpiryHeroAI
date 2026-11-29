@@ -78,6 +78,10 @@ public class FileManager {
                 String name = java.util.Base64.getEncoder().encodeToString(
                         r.getFoodName().getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 String line = r.getType()+"|"+name+"|"+r.getQuantity()+"|"+r.getDate()+"|"+expiry;
+                if (r instanceof DonationRecord) {
+                    DonationRecord d=(DonationRecord)r;
+                    line += "|"+java.util.Base64.getEncoder().encodeToString(d.recipient.getBytes(java.nio.charset.StandardCharsets.UTF_8))+"|"+d.donationId+"|"+d.nearExpiry;
+                }
                 if (r instanceof WastedRecord) {
                     WastedRecord w = (WastedRecord) r;
                     line += "|"+w.getPrice()+"|"+w.getReason();
@@ -115,7 +119,8 @@ public class FileManager {
             for (String line : java.nio.file.Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8)) {
                 lineNo++;
                 String[] p = line.split("\\|", -1);
-                boolean used = p.length == 5 && "USED".equals(p[0]);
+                boolean donated = p.length == 8 && "USED".equals(p[0]);
+                boolean used = (p.length == 5 && "USED".equals(p[0])) || donated;
                 boolean wasted = p.length == 7 && "WASTED".equals(p[0]);
                 if (!used && !wasted) throw new IllegalArgumentException("Wrong format");
                 String name = new String(java.util.Base64.getDecoder().decode(p[1]), java.nio.charset.StandardCharsets.UTF_8);
@@ -124,7 +129,11 @@ public class FileManager {
                 java.time.LocalDate expiry = java.time.LocalDate.parse(p[4]);
                 if (quantity <= 0 || (total += quantity) > Integer.MAX_VALUE) throw new IllegalArgumentException("Invalid total quantity");
                 UsageRecord r;
-                if (used) r = new UsedRecord(name, quantity, p[3]);
+                if (donated) {
+                    java.util.UUID.fromString(p[6]);
+                    if (!p[7].equals("true") && !p[7].equals("false")) throw new IllegalArgumentException("Invalid donation flag");
+                    r = new DonationRecord(name,quantity,p[3],new String(java.util.Base64.getDecoder().decode(p[5]),java.nio.charset.StandardCharsets.UTF_8),p[6],Boolean.parseBoolean(p[7]));
+                } else if (used) r = new UsedRecord(name, quantity, p[3]);
                 else {
                     double price = Double.parseDouble(p[5]);
                     if (!Double.isFinite(price) || price < 0 || !Double.isFinite(cost += price * quantity)

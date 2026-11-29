@@ -21,7 +21,7 @@ public class SidebarPanel extends JPanel {
     private final Runnable focusInventory;
     private JButton selectedButton;
 
-    public SidebarPanel(JFrame parent, Runnable focusInventory, Runnable showWaste, Runnable showAI, Runnable showSettings) {
+    public SidebarPanel(JFrame parent, Runnable focusInventory, Runnable showWaste, Runnable showAI, Runnable showImpact, Runnable showSettings) {
         this.parent = parent;
         this.focusInventory = focusInventory;
         setOpaque(false);
@@ -82,6 +82,14 @@ public class SidebarPanel extends JPanel {
         top.add(ai);
         top.add(Box.createVerticalStrut(8));
 
+        JButton impact = makeNavButton("Community Impact", "", () -> {
+            select(findNavButton("impact"));
+            showImpact.run();
+        });
+        impact.putClientProperty("nav", "impact");
+        top.add(impact);
+        top.add(Box.createVerticalStrut(8));
+
         JButton settings = makeNavButton("Settings", "\u2699", () -> {
             select(findNavButton("settings"));
             showSettings.run();
@@ -126,6 +134,13 @@ public class SidebarPanel extends JPanel {
         return null;
     }
 
+    public void refreshImpactLanguage() {
+        JButton b = findNavButton("impact");
+        String text = CommunityImpactPanel.pageTitle();
+        b.setText(text);
+        b.setFont(Theme.displayFont(text, Font.BOLD, 13));
+    }
+
     private JButton makeNavButton(String label, String symbol, Runnable action) {
         JButton button = new JButton(label) {
             @Override
@@ -166,6 +181,7 @@ public class SidebarPanel extends JPanel {
                     case "Inventory": p.drawPolygon(new int[]{12,22,22,12,2,2},new int[]{2,7,17,22,17,7},6); p.drawPolyline(new int[]{2,12,22},new int[]{7,12,7},3); p.drawLine(12,12,12,22); break;
                     case "Waste Tracker": p.drawRect(6,7,12,14); p.drawLine(3,5,21,5); p.drawLine(9,2,15,2); p.drawLine(10,10,10,18); p.drawLine(14,10,14,18); break;
                     case "AI Suggestions": p.drawPolygon(new int[]{12,15,22,15,12,9,2,9},new int[]{2,9,12,15,22,15,12,9},8); break;
+                    case "Community Impact": p.draw(new java.awt.geom.CubicCurve2D.Double(12,7,2,-3,-5,12,12,22)); p.draw(new java.awt.geom.CubicCurve2D.Double(12,7,22,-3,29,12,12,22)); break;
                     default: p.drawOval(4,4,16,16); p.drawOval(9,9,6,6); for(int i=0;i<8;i++){ double a=i*Math.PI/4; p.drawLine(12+(int)(8*Math.cos(a)),12+(int)(8*Math.sin(a)),12+(int)(11*Math.cos(a)),12+(int)(11*Math.sin(a))); } break;
                 }
                 p.dispose();

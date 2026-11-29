@@ -61,6 +61,8 @@ public class MainFrame extends JFrame {
         pages.add(wastePanel, "waste");
         AISuggestionsPanel aiPanel = new AISuggestionsPanel(inventory, wastePanel);
         pages.add(aiPanel, "ai");
+        CommunityImpactPanel impactPanel = new CommunityImpactPanel(wastePanel);
+        pages.add(impactPanel, "impact");
         SettingsPanel settingsPanel = new SettingsPanel();
         pages.add(settingsPanel, "settings");
         mainPanel.add(pages, BorderLayout.CENTER);
@@ -87,7 +89,7 @@ public class MainFrame extends JFrame {
         contentPanel.add(lowerSection, BorderLayout.CENTER);
         workspace.add(contentPanel, BorderLayout.CENTER);
 
-        SidebarPanel sidebar = new SidebarPanel(this, () -> { cards.show(pages, "inventory"); inventoryPanel.focusTable(); }, () -> { wastePanel.refresh(); cards.show(pages, "waste"); }, () -> { aiPanel.refresh(); cards.show(pages, "ai"); }, () -> cards.show(pages, "settings"));
+        SidebarPanel sidebar = new SidebarPanel(this, () -> { cards.show(pages, "inventory"); inventoryPanel.focusTable(); }, () -> { wastePanel.refresh(); cards.show(pages, "waste"); }, () -> { aiPanel.refresh(); cards.show(pages, "ai"); }, () -> { impactPanel.refresh(); cards.show(pages, "impact"); }, () -> cards.show(pages, "settings"));
         mainPanel.add(sidebar, BorderLayout.WEST);
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 5));
@@ -109,7 +111,7 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         buttons.add(check);
         workspace.add(buttons, BorderLayout.SOUTH);
         for (JButton b : new JButton[]{add,update,updateDate,remove,check}) b.putClientProperty("inventory.action",true);
-        Runnable translate = () -> { InventoryLanguage.set(settingsPanel.getLanguage()); InventoryLanguage.dialogDefaults(); InventoryLanguage.apply(sidebar); InventoryLanguage.apply(workspace); inventoryPanel.refreshLanguage(); wastePanel.refreshLanguage(); wastePanel.refresh(); rightPanel.updateAlerts(getFoods()); rightPanel.updateChart(getFoods()); rightPanel.updateTips(getFoods()); workspace.revalidate(); workspace.repaint(); sidebar.revalidate(); sidebar.repaint(); };
+        Runnable translate = () -> { InventoryLanguage.set(settingsPanel.getLanguage()); InventoryLanguage.dialogDefaults(); InventoryLanguage.apply(sidebar); sidebar.refreshImpactLanguage(); impactPanel.refresh(); InventoryLanguage.apply(workspace); inventoryPanel.refreshLanguage(); wastePanel.refreshLanguage(); wastePanel.refresh(); rightPanel.updateAlerts(getFoods()); rightPanel.updateChart(getFoods()); rightPanel.updateTips(getFoods()); workspace.revalidate(); workspace.repaint(); sidebar.revalidate(); sidebar.repaint(); };
         settingsPanel.onReset(() -> resetRecords(aiPanel));
         settingsPanel.onLanguageChange(translate);
         translate.run();
