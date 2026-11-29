@@ -11,23 +11,26 @@ import java.time.LocalDate;
 public class ShareMessageFeature extends AIFeature {
     private final FoodItem[] inventory;
     private FoodItem[] lots;
+    private boolean explicitSelection;
     private String audience = "";
+    private String location="";
+    public void setLocation(String state,String district){location=state.trim()+(district.trim().isEmpty()?"":", "+district.trim());}
+    private boolean organisation(){return audience.equals("food banks")||audience.equals("charitable organisations");}
 
     /** Read the food that the student currently sees on the dashboard. */
     public ShareMessageFeature(FoodItem[] inventory) {
         this.inventory = inventory;
     }
 
+    public ShareMessageFeature(FoodItem[] inventory, boolean explicitSelection) {
+        this.inventory=inventory; this.explicitSelection=explicitSelection;
+    }
+
     /** Turn the student's choice into the audience name used in the message. */
     public void setAudience(int choice) {
-        if (choice == 1) {
-            audience = "roommates";
-        } else if (choice == 2) {
-            audience = "community group";
-        } else {
-            throw new IllegalArgumentException(
-                    "Choose 1 for roommates or 2 for the community group.");
-        }
+        String[] audiences={"roommates","community group","friends","neighbours","university community","food banks","charitable organisations"};
+        if(choice<1||choice>audiences.length)throw new IllegalArgumentException("Choose a valid sharing audience.");
+        audience=audiences[choice-1];
     }
 
     /** Label this feature in the screen output and AI log. */
@@ -42,10 +45,11 @@ public class ShareMessageFeature extends AIFeature {
         if (audience.isEmpty()) {
             throw new IllegalArgumentException("Choose who the sharing message is for.");
         }
-        lots = expiringLots(inventory);
+        lots = explicitSelection ? java.util.Arrays.stream(inventory).filter(f -> f.getQuantity()>0 && f.getDaysUntilExpiry()>=0).toArray(FoodItem[]::new) : expiringLots(inventory);
         if (lots.length == 0) {
             return "";
         }
+        if(organisation())return "Write a short English donation enquiry to an organisation in "+location+". Ask whether it accepts these groceries: "+offerText()+". Ask about acceptance rules and delivery arrangements. Do not name or invent organisations, addresses, contacts or websites. Do not claim food is safe.";
         return "Write one short, friendly English message offering free groceries to my "
                 + audience + ". Include the listed names, quantities and printed dates: "
                 + offerText() + ". Ask readers to message me to arrange collection. "
@@ -71,8 +75,9 @@ public class ShareMessageFeature extends AIFeature {
     @Override
     protected String offlineAnswer() {
         if (lots.length == 0) {
-            return "No in-date lots are expiring soon. No sharing draft was saved.";
+            return "No eligible food selected. No sharing draft was saved.";
         }
+        if(organisation())return "Hello, I would like to enquire about donating groceries in "+location+": "+offerText()+". Could you confirm whether you accept these items and advise on delivery arrangements?";
         return "Hi " + audience + "! Free groceries: " + offerText()
                 + ". Please message me to arrange collection.";
     }
@@ -83,7 +88,7 @@ public class ShareMessageFeature extends AIFeature {
         if (lots.length == 0) {
             return answer;
         }
-        String message = answer.replace('\r', ' ').replace('\n', ' ').trim()
+        String message = (explicitSelection ? "Selected offer (inventory verified): " + offerText() + ".\n\n" + answer : answer).replace('\r', ' ').replace('\n', ' ').trim()
                 + " Please check the food's condition and storage history before accepting it.";
         try (BufferedWriter writer = new BufferedWriter(
                 new FileWriter("share_list.txt", StandardCharsets.UTF_8, true))) {
