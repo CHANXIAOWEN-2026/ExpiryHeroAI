@@ -111,7 +111,7 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         buttons.add(check);
         workspace.add(buttons, BorderLayout.SOUTH);
         for (JButton b : new JButton[]{add,update,updateDate,remove,check}) b.putClientProperty("inventory.action",true);
-        Runnable translate = () -> { InventoryLanguage.set(settingsPanel.getLanguage()); InventoryLanguage.dialogDefaults(); InventoryLanguage.apply(sidebar); sidebar.refreshImpactLanguage(); impactPanel.refresh(); InventoryLanguage.apply(workspace); inventoryPanel.refreshLanguage(); wastePanel.refreshLanguage(); wastePanel.refresh(); rightPanel.updateAlerts(getFoods()); rightPanel.updateChart(getFoods()); rightPanel.updateTips(getFoods()); workspace.revalidate(); workspace.repaint(); sidebar.revalidate(); sidebar.repaint(); };
+        Runnable translate = () -> { InventoryLanguage.set(settingsPanel.getLanguage()); InventoryLanguage.dialogDefaults(); InventoryLanguage.apply(sidebar); sidebar.refreshImpactLanguage(); impactPanel.refresh(); InventoryLanguage.apply(workspace); aiPanel.refreshLanguage(); inventoryPanel.refreshLanguage(); wastePanel.refreshLanguage(); wastePanel.refresh(); rightPanel.updateAlerts(getFoods()); rightPanel.updateChart(getFoods()); rightPanel.updateTips(getFoods()); workspace.revalidate(); workspace.repaint(); sidebar.revalidate(); sidebar.repaint(); };
         settingsPanel.onReset(() -> resetRecords(aiPanel));
         settingsPanel.onLanguageChange(translate);
         translate.run();
