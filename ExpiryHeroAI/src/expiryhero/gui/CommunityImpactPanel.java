@@ -105,6 +105,6 @@ public final class CommunityImpactPanel extends JPanel {
         scroll.getViewport().setBackground(Color.WHITE);
         scroll.setBackground(Color.WHITE);
         history.add(scroll, BorderLayout.CENTER);
-        JTextArea note=new JTextArea(tr("Recorded donations only. Earlier USED records cannot be identified as donations.","Hanya derma direkodkan. Rekod USED lama tidak dapat dikenal pasti sebagai derma.","仅统计已记录的捐赠。早期 USED 记录无法识别为捐赠。","பதிவு செய்த நன்கொடைகள் மட்டும். பழைய USED பதிவுகளை அடையாளம் காண முடியாது."));note.setFont(new Font(Font.DIALOG,Font.PLAIN,12));note.setEditable(false);note.setOpaque(false);note.setLineWrap(true);note.setWrapStyleWord(true);note.setRows(2);history.add(note,BorderLayout.SOUTH);add(history,BorderLayout.CENTER);revalidate();repaint();
+        JTextArea note=new JTextArea(tr("Recorded donations only. Earlier USED records cannot be identified as donations.","Hanya derma direkodkan. Rekod USED lama tidak dapat dikenal pasti sebagai derma.","仅统计已记录的捐赠。早期 USED 记录无法识别为捐赠。","பதிவு செய்த நன்கொடைகள் மட்டும். பழைய USED பதிவுகளை அடையாளம் காண முடியாது."));note.setFont(Theme.displayFont(note.getText(),Font.PLAIN,12));note.setEditable(false);note.setOpaque(false);note.setLineWrap(true);note.setWrapStyleWord(true);note.setRows(2);history.add(note,BorderLayout.SOUTH);add(history,BorderLayout.CENTER);revalidate();repaint();
     }
 }
