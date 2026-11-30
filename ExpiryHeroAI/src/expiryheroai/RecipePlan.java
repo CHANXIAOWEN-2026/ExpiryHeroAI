@@ -1,20 +1,22 @@
 package expiryheroai;
+import expiryheroai.RecipeArrays.*;
 import expiryhero.model.FoodItem;
 import java.util.*;
 /** Strict, dependency-free structured recipe parser. */
 public final class RecipePlan {
  public String title, description, tip, difficulty; public int minutes, servings;
- public final List<String> pantry=new ArrayList<>(), extra=new ArrayList<>();
- public final Map<String,java.math.BigDecimal> prices=new LinkedHashMap<>();
- public java.math.BigDecimal additionalCost(){return prices.values().stream().reduce(java.math.BigDecimal.ZERO,java.math.BigDecimal::add);}
- public final List<String> steps=new ArrayList<>(); public final List<Usage> usage=new ArrayList<>();
- public final List<Usage> allIngredients=new ArrayList<>();
- public final Map<String,String> displayNames=new HashMap<>();
+ public final Rows<String> pantry=new Rows<>(), extra=new Rows<>();
+ public final Pairs<String,java.math.BigDecimal> prices=new Pairs<>();
+ private java.math.BigDecimal sumPrices(){java.math.BigDecimal total=java.math.BigDecimal.ZERO;for(java.math.BigDecimal v:prices.values())total=total.add(v);return total;}
+ public java.math.BigDecimal additionalCost(){return sumPrices();}
+ public final Rows<String> steps=new Rows<>(); public final Rows<Usage> usage=new Rows<>();
+ public final Rows<Usage> allIngredients=new Rows<>();
+ public final Pairs<String,String> displayNames=new Pairs<>();
  public String displayName(String name){return displayNames.getOrDefault(name.trim().toLowerCase(Locale.ROOT),name);}
- public final Map<String,String> amounts=new HashMap<>();
- public final Map<Integer,String> skipped=new HashMap<>();
+ public final Pairs<String,String> amounts=new Pairs<>();
+ public final Pairs<Integer,String> skipped=new Pairs<>();
  public static final class Usage { public final FoodItem food; public final int used; Usage(FoodItem f,int n){food=f;used=n;} }
- private static final Map<String,String> SEASONING_ALIASES = new LinkedHashMap<>();
+ private static final Pairs<String,String> SEASONING_ALIASES = new Pairs<>();
  static {
   registerSeasoning("salt","table salt","食用盐","食盐","盐","精盐","garam","garam halus","உப்பு");
   registerSeasoning("black pepper","black pepper powder","ground black pepper","黑胡椒","黑胡椒粉","黑椒","lada hitam","merica hitam","serbuk lada hitam","கருப்பு மிளகு");
@@ -56,11 +58,12 @@ public final class RecipePlan {
  }
  public static String canonicalSeasoning(String name){return isSeasoning(name)?seasoningKey(name):null;}
  private static boolean isSeasoning(String name){return SEASONING_ALIASES.containsValue(seasoningKey(name));}
- private static List<String> seasonings(){return new ArrayList<>(new LinkedHashSet<>(SEASONING_ALIASES.values()));}
+ private static Rows<String> seasonings(){return new Unique<>(SEASONING_ALIASES.values());}
  public static String seasoningPrompt(){return String.join(", ",seasonings());}
  // Conservative word-boundary check for known pantry ingredients in cooking steps.
+ private boolean hasSeasoningAmount(String canonical){for(String x:amounts.keySet())if(seasoningKey(x).equals(canonical))return true;return false;}
  private void completeStepSeasonings(FoodItem[] inventory, RecipePreferences.Pantry policy){
-  List<String> names=new ArrayList<>(SEASONING_ALIASES.keySet());
+  Rows<String> names=SEASONING_ALIASES.keySet();
   names.addAll(amounts.keySet());
   names.sort(Comparator.comparingInt(String::length).reversed());
   for(String step:steps){
@@ -71,7 +74,7 @@ public final class RecipePlan {
     java.util.regex.Pattern pattern=java.util.regex.Pattern.compile("(?<![\\p{L}\\p{N}])"+java.util.regex.Pattern.quote(name)+"(?![\\p{L}\\p{N}])");
     if(!pattern.matcher(remaining).find())continue;
     remaining=pattern.matcher(remaining).replaceAll(" ");
-    if(!isSeasoning(name)||amounts.keySet().stream().anyMatch(x->seasoningKey(x).equals(canonical)))continue;
+    if(!isSeasoning(name)||hasSeasoningAmount(canonical))continue;
     for(FoodItem food:inventory)if(food!=null&&seasoningKey(food.getName()).equals(canonical))throw new IllegalArgumentException("List inventory stock units for: "+food.getName());
     if(policy==RecipePreferences.Pantry.STRICT)throw new IllegalArgumentException("Unlisted seasoning not allowed in inventory-only mode: "+canonical);
     String amount="as needed";
@@ -81,16 +84,16 @@ public final class RecipePlan {
   }
  }
  // Resolve translated price labels only when they identify exactly one ITEM.
- private static boolean shoppingHasSeasoning(Set<String> shopping,String key){for(String x:shopping)if(seasoningKey(x).equals(seasoningKey(key)))return true;return false;}
- private void reconcilePrices(Set<String> shopping){
-  Map<String,java.math.BigDecimal> resolved=new LinkedHashMap<>();
-  for(Map.Entry<String,java.math.BigDecimal> price:prices.entrySet()){
-   String key=price.getKey();
+ private static boolean shoppingHasSeasoning(Unique<String> shopping,String key){for(String x:shopping)if(seasoningKey(x).equals(seasoningKey(key)))return true;return false;}
+ private void reconcilePrices(Unique<String> shopping){
+  Pairs<String,java.math.BigDecimal> resolved=new Pairs<>();
+  for(String priceKey:prices.keySet()){
+   String key=priceKey;
    if(isSeasoning(key) && !shoppingHasSeasoning(shopping,key))continue;
    if(!amounts.containsKey(key)){
-    List<String> matches=new ArrayList<>();
-    for(Map.Entry<String,String> name:displayNames.entrySet())
-     if(name.getValue().trim().equalsIgnoreCase(key) && amounts.containsKey(name.getKey()))matches.add(name.getKey());
+    Rows<String> matches=new Rows<>();
+    for(String name:displayNames.keySet())
+     if(displayNames.get(name).trim().equalsIgnoreCase(key) && amounts.containsKey(name))matches.add(name);
     if(matches.isEmpty() && isSeasoning(key)){
      for(String item:amounts.keySet()) if(seasoningKey(item).equals(seasoningKey(key))) matches.add(item);
     }
@@ -98,15 +101,15 @@ public final class RecipePlan {
     key=matches.get(0);
    }
    if(!shopping.contains(key))continue; // inventory and assumed pantry prices are not shopping costs
-   if(price.getValue().signum()<=0)throw new IllegalArgumentException("Positive estimated PRICE required for: "+key);
-   if(resolved.putIfAbsent(key,price.getValue())!=null)throw new IllegalArgumentException("Duplicate PRICE for: "+key);
+   if(prices.get(priceKey).signum()<=0)throw new IllegalArgumentException("Positive estimated PRICE required for: "+key);
+   if(resolved.putIfAbsent(key,prices.get(priceKey))!=null)throw new IllegalArgumentException("Duplicate PRICE for: "+key);
   }
-  Set<String> missing=new TreeSet<>(shopping);missing.removeAll(resolved.keySet());
+  Unique<String> missing=new Unique<>(shopping);missing.removeAll(resolved.keySet());missing.sort(String::compareTo);
   if(!missing.isEmpty())throw new IllegalArgumentException("Missing PRICE for: "+missing);
   prices.clear();prices.putAll(resolved);
  }
  private static int parseNumber(String v,String field){java.util.regex.Matcher m=java.util.regex.Pattern.compile("^([0-9]+)(?:\\s+[^0-9]+)?$").matcher(v);if(!m.matches())throw new IllegalArgumentException("Invalid "+field+": "+v);return Integer.parseInt(m.group(1));}
- private static void addItems(List<String> target,String value){
+ private static void addItems(Rows<String> target,String value){
   for(String item:value.split(";",-1)){
    String[] parts=item.trim().split(",",-1);
    if(parts.length!=2||parts[0].trim().isEmpty()||parts[1].trim().isEmpty())throw new IllegalArgumentException("Invalid ingredient format");
@@ -117,13 +120,13 @@ public final class RecipePlan {
   return parse(text,lots,lots,RecipePreferences.Pantry.EXTRA);
  }
  public static RecipePlan parse(String text, FoodItem[] lots, FoodItem[] inventory, RecipePreferences.Pantry policy){
-  return parse(text,lots,inventory,policy,Collections.emptySet());
+  return parse(text,lots,inventory,policy,new Unique<>());
  }
- public static RecipePlan parse(String text, FoodItem[] lots, FoodItem[] inventory, RecipePreferences.Pantry policy, Set<String> approvedPurchases){
+ public static RecipePlan parse(String text, FoodItem[] lots, FoodItem[] inventory, RecipePreferences.Pantry policy, Unique<String> approvedPurchases){
   text=text.replace("```text", "").replace("```", "").replace("**", "");
-  Set<String> explicitlyPriced=new HashSet<>();
+  Unique<String> explicitlyPriced=new Unique<>();
   for(String raw:text.split("\\R")){String line=raw.trim().replaceFirst("^(?:[-*]\\s+|[0-9]+[.)]\\s+)", "");if(line.toUpperCase(Locale.ROOT).startsWith("PRICE:")){String[] fields=line.substring(6).split(",",2);if(fields.length==2)explicitlyPriced.add(seasoningKey(fields[0]));}}
-  RecipePlan p=new RecipePlan(); Set<Integer> seen=new HashSet<>(); boolean end=false;
+  RecipePlan p=new RecipePlan(); Unique<Integer> seen=new Unique<>(); boolean end=false;
   for(String raw:text.split("\\R")){String line=raw.trim().replaceFirst("^(?:[-*]\\s+|[0-9]+[.)]\\s+)", ""); if(line.isEmpty())continue; if(end)break; int colon=line.indexOf(':'); if(line.equalsIgnoreCase("END") || line.equalsIgnoreCase("END:")){end=true;continue;} if(colon<0)continue; String k=line.substring(0,colon).trim().toUpperCase(Locale.ROOT),v=line.substring(colon+1).trim(); if(v.isEmpty() && !k.equals("ITEM") && !k.equals("PRICE"))continue;
    switch(k){case "ITEM":
     String[] item=v.split(",",3); if(item.length!=3||item[0].trim().isEmpty()||item[2].trim().isEmpty())throw new IllegalArgumentException("Invalid ITEM format: "+v);
@@ -152,11 +155,11 @@ public final class RecipePlan {
     case "NAME": String[] alias=v.split(",",2); if(alias.length==2&&!alias[0].trim().isEmpty()&&!alias[1].trim().isEmpty())p.displayNames.putIfAbsent(alias[0].trim().toLowerCase(Locale.ROOT),alias[1].trim());break;
     case "PRICE": String[] price=v.replaceAll("(?i)RM\\s*", "").split(",",-1); if(price.length!=2||!price[1].trim().matches("[0-9]{1,5}(\\.[0-9]{1,2})?"))throw new IllegalArgumentException("Invalid PRICE: "+v); if(p.prices.putIfAbsent(price[0].trim().toLowerCase(Locale.ROOT),new java.math.BigDecimal(price[1].trim()))!=null)throw new IllegalArgumentException("Duplicate PRICE");break;
     case "TITLE":p.title=v;break;case "DESCRIPTION":p.description=v;break;case "MINUTES":p.minutes=parseNumber(v,"MINUTES");break;case "SERVINGS":p.servings=parseNumber(v,"SERVINGS");break;case "DIFFICULTY":p.difficulty=v;break;case "TIP":p.tip=v;break;case "PANTRY":case "EXTRA":case "USE":case "SKIP":throw new IllegalArgumentException("Use ITEM fields only");case "STEP":p.steps.add(v);break;default:break;}
-  } if(p.title==null||p.steps.isEmpty()||p.usage.isEmpty()||p.servings<1)throw new IllegalArgumentException("Recipe needs a title, servings, cooking steps and valid inventory ingredients"); if(p.description==null)p.description="";if(p.tip==null)p.tip="";if(p.difficulty==null)p.difficulty="Easy";p.completeStepSeasonings(inventory,policy);Set<String> shopping=new HashSet<>();for(String entry:p.extra)shopping.add(entry.split(",",2)[0].trim().toLowerCase(Locale.ROOT));for(String key:p.amounts.keySet()){
+  } if(p.title==null||p.steps.isEmpty()||p.usage.isEmpty()||p.servings<1)throw new IllegalArgumentException("Recipe needs a title, servings, cooking steps and valid inventory ingredients"); if(p.description==null)p.description="";if(p.tip==null)p.tip="";if(p.difficulty==null)p.difficulty="Easy";p.completeStepSeasonings(inventory,policy);Unique<String> shopping=new Unique<>();for(String entry:p.extra)shopping.add(entry.split(",",2)[0].trim().toLowerCase(Locale.ROOT));for(String key:p.amounts.keySet()){
    boolean exact=false; for(FoodItem item:inventory) if(item!=null && item.getName().trim().equalsIgnoreCase(key)) exact=true;
    if(!exact && p.displayNames.containsKey(key)) for(FoodItem item:inventory)
     if(item!=null && item.getName().trim().equalsIgnoreCase(p.displayNames.get(key))) throw new IllegalArgumentException("Use exact inventory ingredient name: "+item.getName());
   }
-  p.reconcilePrices(shopping);for(int j=0;j<lots.length;j++){int used=0;for(Usage u:p.usage)if(u.food==lots[j])used=u.used;if(used>0&&p.skipped.containsKey(j))throw new IllegalArgumentException("Ingredient both used and skipped: "+lots[j].getName());p.allIngredients.add(new Usage(lots[j],used));}p.displayNames.keySet().retainAll(p.amounts.keySet());return p;
+  p.reconcilePrices(shopping);for(int j=0;j<lots.length;j++){int used=0;for(Usage u:p.usage)if(u.food==lots[j])used=u.used;if(used>0&&p.skipped.containsKey(j))throw new IllegalArgumentException("Ingredient both used and skipped: "+lots[j].getName());p.allIngredients.add(new Usage(lots[j],used));}p.displayNames.retainKeys(p.amounts.keySet());return p;
  }
 }

@@ -1,9 +1,10 @@
 package expiryhero.gui;
 import java.awt.*;
 import javax.swing.*;
-import java.util.*;
+import java.util.Objects;
+import expiryheroai.RecipeArrays.Pairs;
 final class AIInterfaceLanguage {
- private static final Map<String,String[]> M=new HashMap<>();
+ private static final Pairs<String,String[]> M=new Pairs<>();
  static {
  M.put("Analysis preferences",new String[]{"Analysis preferences","Pilihan analisis","分析偏好","பகுப்பாய்வு விருப்பங்கள்"});
  M.put("Analyse waste patterns",new String[]{"Analyse waste patterns","Analisis corak pembaziran","分析浪费模式","வீணாக்க முறைகளைப் பகுப்பாய்வு செய்"});
@@ -91,6 +92,7 @@ final class AIInterfaceLanguage {
  M.put("Allow other ingredients that you may need to buy.",new String[]{"Allow other ingredients that you may need to buy.","Benarkan bahan lain yang mungkin perlu dibeli.","允许使用可能需要购买的其他食材。","வாங்க வேண்டிய பிற பொருட்களையும் அனுமதிக்கவும்."});
  M.put("Let AI choose a suitable combination and minimise purchases.",new String[]{"Let AI choose a suitable combination and minimise purchases.","Biar AI memilih gabungan yang sesuai dan mengurangkan pembelian.","让 AI 选择合适的搭配，并尽量减少额外购买。","AI பொருத்தமான கலவையைத் தேர்ந்தெடுத்து கொள்முதலைக் குறைக்கட்டும்."});
  M.put("AI Smart Assistant",new String[]{"AI Smart Assistant","Pembantu Pintar AI","AI 智能助手","AI அறிவார்ந்த உதவியாளர்"});
+ M.put("Eat smarter. Waste less. Share more. | Powered by ILMU AI",new String[]{"Eat smarter. Waste less. Share more. | Powered by ILMU AI","Makan dengan bijak. Kurangkan pembaziran. Banyakkan perkongsian. | Dikuasakan oleh ILMU AI","智慧饮食。减少浪费。分享更多。 | 由 ILMU AI 提供支持","புத்திசாலித்தனமாக உண்ணுங்கள். வீணாக்கத்தைக் குறையுங்கள். அதிகம் பகிருங்கள். | ILMU AI மூலம் இயங்குகிறது"});
  M.put("Eat smarter. Waste less. Share more. ",new String[]{"Eat smarter. Waste less. Share more. ","Makan dengan bijak. Kurangkan pembaziran. Kongsi lebih banyak. ","智慧饮食，减少浪费，分享更多。","புத்திசாலித்தனமாக உண்ணுங்கள். வீணாக்கத்தைக் குறையுங்கள்."});
  M.put("Recipe Generator",new String[]{"Recipe Generator","Penjana Resipi","食谱生成器","சமையல் செய்முறை"});
  M.put("Waste Advice",new String[]{"Waste Advice","Nasihat Pembaziran","浪费建议","வீணாக்க ஆலோசனை"});
@@ -173,6 +175,9 @@ final class AIInterfaceLanguage {
  M.put("No budget restriction",new String[]{"No budget restriction","Tiada had bajet","不限预算","செலவு வரம்பில்லை"});
  M.put("RM 0 - No purchases",new String[]{"RM 0 - No purchases","RM 0 - Tiada pembelian","RM 0 - 不购买","RM 0 - கொள்முதல் இல்லை"});
  M.put("Last 7 days",new String[]{"Last 7 days","7 hari lalu","最近7天","கடந்த 7 நாட்கள்"});
+ M.put("Last 14 days",new String[]{"Last 14 days","14 hari lalu","最近14天","கடந்த 14 நாட்கள்"});
+ M.put("Analysis period",new String[]{"Analysis period","Tempoh analisis","分析时段","பகுப்பாய்வு காலம்"});
+ M.put("Ingredient selection",new String[]{"Ingredient selection","Pemilihan bahan","食材选择","உணவுப் பொருள் தேர்வு"});
  M.put("Last 30 days",new String[]{"Last 30 days","30 hari lalu","最近30天","கடந்த 30 நாட்கள்"});
  M.put("All time",new String[]{"All time","Sepanjang masa","全部时间","எல்லா காலமும்"});
  M.put("Select location",new String[]{"Select location","Pilih lokasi","选择地点","இடத்தைத் தேர்ந்தெடு"});

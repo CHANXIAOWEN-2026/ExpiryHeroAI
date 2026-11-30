@@ -12,8 +12,6 @@ package expiryhero.gui;
 import java.awt.*;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
-import java.util.ArrayList;
 import java.util.Comparator;
 import javax.swing.*;
 import expiryhero.model.FoodItem;
@@ -27,7 +25,8 @@ public class FoodSavingTipPanel extends RoundedPanel {
     private final JButton previousButton = new JButton("< Previous");
 private final JButton nextButton = new JButton("Next >");
 
-    private final List<FoodItem> urgentFoods = new ArrayList<>();
+    private FoodItem[] urgentFoods = new FoodItem[0];
+    private int urgentFoodsCount = 0;
 
     private int currentIndex = 0;
 
@@ -93,7 +92,7 @@ private final JButton nextButton = new JButton("Next >");
         });
 
         nextButton.addActionListener(e -> {
-            if (currentIndex < urgentFoods.size() - 1) {
+            if (currentIndex < urgentFoodsCount - 1) {
                 currentIndex++;
                 showCurrentTip();
             }
@@ -121,28 +120,28 @@ private final JButton nextButton = new JButton("Next >");
             Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     }
 
-    public void updateTips(List<FoodItem> foods) {
+    public void updateTips(FoodItem[] foods) {
 
-        urgentFoods.clear();
+        urgentFoods = new FoodItem[foods.length];
+        urgentFoodsCount = 0;
 
         for (FoodItem food : foods) {
 
             if ("Expiring Soon".equals(food.getStatus())
                     || "Expired".equals(food.getStatus())) {
 
-                urgentFoods.add(food);
+                urgentFoods[urgentFoodsCount++] = food;
             }
         }
 
         // Earliest expiry date first
-        urgentFoods.sort(
-                Comparator.comparing(FoodItem::getExpiryDate));
+        java.util.Arrays.sort(urgentFoods, 0, urgentFoodsCount, Comparator.comparing(FoodItem::getExpiryDate));
 
         currentIndex = 0;
 
-        if (urgentFoods.isEmpty()) {
+        if (urgentFoodsCount == 0) {
 
-            if (foods.isEmpty()) {
+            if (foods.length == 0) {
                 recommendation.setText(InventoryLanguage.pick("Start saving food","Mula menjimatkan makanan","开始节约食物","உணவைச் சேமிக்கத் தொடங்குங்கள்"));
                 tip.setText(InventoryLanguage.pick("Add food to your inventory "
                         + "to receive food-saving tips.","Tambah makanan ke inventori untuk menerima petua.","添加食物以获取节约提示。","உணவு சேமிப்பு குறிப்புகளைப் பெற உணவைச் சேர்க்கவும்."));
@@ -161,12 +160,12 @@ private final JButton nextButton = new JButton("Next >");
 
     private void showCurrentTip() {
 
-        if (urgentFoods.isEmpty()) {
+        if (urgentFoodsCount == 0) {
             updateButtons();
             return;
         }
 
-        FoodItem food = urgentFoods.get(currentIndex);
+        FoodItem food = urgentFoods[currentIndex];
 
         long days = ChronoUnit.DAYS.between(
                 LocalDate.now(), food.getExpiryDate());
@@ -205,7 +204,7 @@ private final JButton nextButton = new JButton("Next >");
 
     private void updateButtons() {
 
-        int total = urgentFoods.size();
+        int total = urgentFoodsCount;
 
         counter.setText(total == 0 ? ""
                 : (currentIndex + 1) + " / " + total);

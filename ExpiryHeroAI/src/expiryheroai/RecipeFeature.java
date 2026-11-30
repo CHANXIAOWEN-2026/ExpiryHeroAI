@@ -1,4 +1,5 @@
 package expiryheroai;
+import expiryheroai.RecipeArrays.*;
 
 import expiryhero.model.FoodItem;
 import java.util.Locale;
@@ -48,9 +49,9 @@ public class RecipeFeature extends AIFeature {
     protected String buildPrompt() {
         // Both recipe and sharing follow the expiry status used by the inventory.
         lots = eligibleLots(inventory, mode, ingredientLanguage());
-        if (preferences.pantry == RecipePreferences.Pantry.SELECTED && !preferences.preferred.isEmpty()) lots = java.util.Arrays.stream(lots).filter(x -> preferences.preferred.contains(x.getName().trim().toLowerCase(Locale.ROOT))).toArray(FoodItem[]::new);
-        java.util.Set<String> eligible=new java.util.HashSet<>(); for(FoodItem f:lots)eligible.add(f.getName().trim().toLowerCase(Locale.ROOT));
-        if(!eligible.containsAll(preferences.preferred))throw new IllegalArgumentException("Preferred ingredients are no longer available. Review your selection.");
+        if (preferences.pantry == RecipePreferences.Pantry.SELECTED && !preferences.preferred().isEmpty()) lots = java.util.Arrays.stream(lots).filter(x -> preferences.preferred().contains(x.getName().trim().toLowerCase(Locale.ROOT))).toArray(FoodItem[]::new);
+        Unique<String> eligible=new Unique<>(); for(FoodItem f:lots)eligible.add(f.getName().trim().toLowerCase(Locale.ROOT));
+        if(!eligible.containsAll(preferences.preferred()))throw new IllegalArgumentException("Preferred ingredients are no longer available. Review your selection.");
         if (lots.length == 0) {
             return "";
         }
@@ -97,8 +98,8 @@ public class RecipeFeature extends AIFeature {
         return preferences.pantry == RecipePreferences.Pantry.EXTRA && (preferences.budget == null || preferences.budget.signum() > 0);
     }
 
-    private Set<String> requestedSeasoningPurchases() {
-        Set<String> result = new HashSet<>();
+    private Unique<String> requestedSeasoningPurchases() {
+        Unique<String> result = new Unique<>();
         if (preferences.pantry != RecipePreferences.Pantry.EXTRA && preferences.pantry != RecipePreferences.Pantry.AI) return result;
         // Explicit syntax avoids interpreting "do not buy salt" as a purchase.
         for (String part : preferences.request.split("[;\\n]")) {
@@ -115,9 +116,9 @@ public class RecipeFeature extends AIFeature {
     public RecipePlan parsePlan(String response) {
         RecipePlan p = RecipePlan.parse(response, lots, inventory, preferences.pantry == RecipePreferences.Pantry.EXTRA && preferences.budget != null && preferences.budget.signum() == 0 ? RecipePreferences.Pantry.COMMON : preferences.pantry, requestedSeasoningPurchases());
         if(p.servings > preferences.servings) throw new IllegalArgumentException("Too many servings requested by AI");
-        java.util.Set<String> used=new java.util.HashSet<>(); for(RecipePlan.Usage u:p.usage)if(u.used>0)used.add(u.food.getName().trim().toLowerCase(Locale.ROOT));
-        if(preferences.pantry == RecipePreferences.Pantry.SELECTED && !preferences.preferred.isEmpty() && !preferences.preferred.containsAll(used)) throw new IllegalArgumentException("Unselected inventory ingredient");
-        if(!used.containsAll(preferences.preferred))throw new IllegalArgumentException("Missing mandatory preferred ingredients: "+preferences.preferred);
+        Unique<String> used=new Unique<>(); for(RecipePlan.Usage u:p.usage)if(u.used>0)used.add(u.food.getName().trim().toLowerCase(Locale.ROOT));
+        if(preferences.pantry == RecipePreferences.Pantry.SELECTED && !preferences.preferred().isEmpty() && !preferences.preferred().containsAll(used)) throw new IllegalArgumentException("Unselected inventory ingredient");
+        if(!used.containsAll(preferences.preferred()))throw new IllegalArgumentException("Missing mandatory preferred ingredients: "+preferences.preferred());
         if(preferences.budget!=null && p.additionalCost().compareTo(preferences.budget)>0)throw new IllegalArgumentException("Estimated additional cost exceeds RM "+preferences.budget);
         if(preferences.budget!=null && preferences.budget.signum()==0 && !p.extra.isEmpty())throw new IllegalArgumentException("No additional purchases permitted");
         
@@ -157,8 +158,8 @@ public class RecipeFeature extends AIFeature {
     /** Base a local recipe on the first batch and include the actual candidates. */
     @Override
     protected String offlineAnswer() {
-        java.util.Set<String> eligible=new java.util.HashSet<>(); for(FoodItem f:lots)eligible.add(f.getName().trim().toLowerCase(Locale.ROOT));
-        if(!eligible.containsAll(preferences.preferred))throw new IllegalArgumentException("Preferred ingredients are no longer available. Review your selection.");
+        Unique<String> eligible=new Unique<>(); for(FoodItem f:lots)eligible.add(f.getName().trim().toLowerCase(Locale.ROOT));
+        if(!eligible.containsAll(preferences.preferred()))throw new IllegalArgumentException("Preferred ingredients are no longer available. Review your selection.");
         if (lots.length == 0) {
             return "No eligible in-date ingredients for the selected mode.";
         }

@@ -12,13 +12,12 @@ import expiryhero.model.FoodItem;
 import java.awt.*;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.List;
 import javax.swing.*;
 
 public class ExpiryAlertsPanel extends RoundedPanel {
-    private final List<FoodItem> alerts = new ArrayList<>();
+    private FoodItem[] alerts = new FoodItem[0];
+    private int alertsCount = 0;
     private int currentIndex = 0;
 
     private final JLabel counterLabel = new JLabel("0 / 0");
@@ -69,7 +68,7 @@ public class ExpiryAlertsPanel extends RoundedPanel {
             }
         });
         nextButton.addActionListener(e -> {
-            if (currentIndex < alerts.size() - 1) {
+            if (currentIndex < alertsCount - 1) {
                 currentIndex++;
                 showCurrentAlert();
             }
@@ -92,29 +91,30 @@ public class ExpiryAlertsPanel extends RoundedPanel {
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     }
 
-    public void updateAlerts(List<FoodItem> foods) {
-        alerts.clear();
+    public void updateAlerts(FoodItem[] foods) {
+        alerts = new FoodItem[foods.length];
+        alertsCount = 0;
         for (FoodItem food : foods) {
             String status = food.getStatus();
             if ("Expired".equals(status) || "Expiring Soon".equals(status)) {
-                alerts.add(food);
+                alerts[alertsCount++] = food;
             }
         }
-        alerts.sort(Comparator.comparing(FoodItem::getExpiryDate));
-        if (currentIndex >= alerts.size()) {
-            currentIndex = Math.max(0, alerts.size() - 1);
+        java.util.Arrays.sort(alerts, 0, alertsCount, Comparator.comparing(FoodItem::getExpiryDate));
+        if (currentIndex >= alertsCount) {
+            currentIndex = Math.max(0, alertsCount - 1);
         }
         showCurrentAlert();
     }
 
     private void showCurrentAlert() {
-        if (alerts.isEmpty()) {
+        if (alertsCount == 0) {
             counterLabel.setText("0 / 0");
             messageLabel.setText(InventoryLanguage.pick("No urgent expiry alerts.","Tiada amaran luput segera.","没有紧急到期提醒。","அவசர காலாவதி எச்சரிக்கைகள் இல்லை."));
             messageLabel.setForeground(Theme.DARK_GREEN);
             detailArea.setText(InventoryLanguage.pick("Your food inventory has no items requiring attention.","Tiada makanan yang memerlukan perhatian.","库存中没有需要注意的食物。","கவனம் தேவைப்படும் உணவு இல்லை."));
         } else {
-            FoodItem food = alerts.get(currentIndex);
+            FoodItem food = alerts[currentIndex];
             long days = ChronoUnit.DAYS.between(LocalDate.now(), food.getExpiryDate());
             String name = food.getName();
             if (days < 0) {
@@ -130,10 +130,10 @@ public class ExpiryAlertsPanel extends RoundedPanel {
                 messageLabel.setForeground(Theme.ORANGE);
                 detailArea.setText(InventoryLanguage.pick("Plan to use it soon to reduce food waste.","Rancang untuk menggunakannya segera bagi mengurangkan pembaziran.","计划尽快使用以减少食物浪费。","உணவு வீணாவதைக் குறைக்க விரைவில் பயன்படுத்த திட்டமிடுங்கள்."));
             }
-            counterLabel.setText((currentIndex + 1) + " / " + alerts.size());
+            counterLabel.setText((currentIndex + 1) + " / " + alertsCount);
         }
-        previousButton.setEnabled(currentIndex > 0 && !alerts.isEmpty());
-        nextButton.setEnabled(currentIndex < alerts.size() - 1);
+        previousButton.setEnabled(currentIndex > 0 && alertsCount != 0);
+        nextButton.setEnabled(currentIndex < alertsCount - 1);
         InventoryLanguage.font(messageLabel,messageLabel.getText());
         InventoryLanguage.font(detailArea,detailArea.getText());
         revalidate();

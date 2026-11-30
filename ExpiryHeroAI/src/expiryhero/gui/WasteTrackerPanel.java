@@ -12,7 +12,7 @@ public class WasteTrackerPanel extends JPanel {
     private final InventoryManager inventory;
     private final Runnable inventoryChanged;
     private final WasteTracker tracker = new WasteTracker();
-    private final java.util.IdentityHashMap<UsageRecord, LocalDate> batchDates = new java.util.IdentityHashMap<>();
+    private final waste.BatchDates batchDates = new waste.BatchDates();
     private final java.nio.file.Path historyFile = java.nio.file.Paths.get("data", "waste_history.txt").toAbsolutePath();
     private boolean historyReady;
 
@@ -79,7 +79,7 @@ public class WasteTrackerPanel extends JPanel {
             @Override public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus) {
                 super.getListCellRendererComponent(list,value,index,selected,focus);
                 if(value instanceof FoodItem) { FoodItem f=(FoodItem)value; setText(f.getName()+" | "+f.getExpiryDate()+" | "+InventoryLanguage.t("Available: ")+f.getQuantity()); InventoryLanguage.font(this,getText()); }
-                return this;
+                ModernDropdown.cell(this,index,selected); return this;
             }
         });
         JPanel fields=transparent(new GridLayout(2,2,10,6));
@@ -98,6 +98,7 @@ public class WasteTrackerPanel extends JPanel {
         JPanel tools=transparent(new BorderLayout(8,0));
         JComboBox<String> filter=new JComboBox<>(new String[]{"All Records","Used","Wasted"});
         historyFilter=filter; filter.setRenderer(translatedCombo(false)); reason.setRenderer(translatedCombo(true));
+        ModernDropdown.apply(foods); ModernDropdown.apply(reason); ModernDropdown.apply(filter);
         JButton remove=button("# Remove Record",Theme.RED);
         filter.setPreferredSize(new Dimension(195,38));
         filter.setFont(Theme.BODY_FONT);
@@ -178,7 +179,7 @@ public class WasteTrackerPanel extends JPanel {
         reason.repaint(); historyFilter.repaint(); foods.repaint(); revalidate(); repaint();
     }
     private String reasonText(String v){switch(v.toUpperCase(java.util.Locale.ROOT)){case "EXPIRED":return InventoryLanguage.t("Expired");case "SPOILED":return InventoryLanguage.t("Spoiled");case "LEFTOVER":return InventoryLanguage.t("Leftover");default:return v;}}
-    private ListCellRenderer<? super String> translatedCombo(boolean reasons){return new DefaultListCellRenderer(){@Override public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus){super.getListCellRendererComponent(list,value,index,selected,focus);String v=value==null?"":value.toString();setText(reasons?reasonText(v):InventoryLanguage.t(v));InventoryLanguage.font(this,getText());return this;}};}
+    private ListCellRenderer<? super String> translatedCombo(boolean reasons){return new DefaultListCellRenderer(){@Override public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus){super.getListCellRendererComponent(list,value,index,selected,focus);String v=value==null?"":value.toString();setText(reasons?reasonText(v):InventoryLanguage.t(v));ModernDropdown.cell(this,index,selected);return this;}};}
     private String translatedReport(){StringBuilder b=new StringBuilder();b.append(InventoryLanguage.t("Waste Report")).append("\n");String[] keys={"Records","Used items","Wasted items","Waste Rate","Total waste cost","Most Wasted Food"};Object[] values={tracker.getCount(),tracker.getTotalQuantityByType("USED"),tracker.getTotalQuantityByType("WASTED"),String.format("%.1f%%",tracker.getWasteRate()),String.format("RM %.2f",tracker.getTotalWasteCost()),most.getText()};for(int i=0;i<keys.length;i++)b.append(InventoryLanguage.t(keys[i])).append(": ").append(values[i]).append("\n");b.append(InventoryLanguage.t("Waste by reason")).append(":\n");for(String r:new String[]{"EXPIRED","SPOILED","LEFTOVER"})b.append(reasonText(r)).append(": ").append(tracker.getWasteQuantityByReason(r)).append("\n");return b.toString();}
     private JPanel transparent(LayoutManager layout){ JPanel p=new JPanel(layout); p.setOpaque(false); return p; }
     private RoundedPanel panel(Color color,int padding){ RoundedPanel p=new RoundedPanel(color,24); p.setBorder(BorderFactory.createEmptyBorder(padding,padding,padding+4,padding)); return p; }
@@ -211,6 +212,7 @@ public class WasteTrackerPanel extends JPanel {
             JOptionPane.showMessageDialog(this, ex.getMessage()+"\nOriginal history preserved. Waste changes are disabled until the file is repaired.", "History load failed", JOptionPane.ERROR_MESSAGE);
         }
     }
+    public void reloadRecords(){clearRecords();historyReady=false;loadHistory();refresh();}
     public boolean isHistoryReady() { return historyReady; }
     public void clearRecords(){while(tracker.getCount()>0)tracker.removeRecord(tracker.getCount()-1);batchDates.clear();}
     public void writeHistory(java.nio.file.Path target) throws DataFileException {
@@ -264,23 +266,24 @@ public class WasteTrackerPanel extends JPanel {
         String donationId=java.util.UUID.randomUUID().toString();
         if (!historyReady) throw new InvalidRecordException(InventoryLanguage.t("Waste history is unavailable."));
         if(batches.length!=amounts.length) throw new IllegalArgumentException("Invalid quantities.");
-        java.util.Set<FoodItem> seen=java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<FoodItem,Boolean>());
-        java.util.List<UsageRecord> records=new java.util.ArrayList<>();
+        
+        UsageRecord[] records=new UsageRecord[batches.length]; int recordCount=0;
         long total=(long)tracker.getTotalQuantityByType("USED")+tracker.getTotalQuantityByType("WASTED");
         for(int i=0;i<batches.length;i++){
             FoodItem f=batches[i]; int n=amounts[i];
-            if(f==null || inventory.searchFood(f.getName(),f.getExpiryDate())!=f || !seen.add(f) || n<0 || n>f.getQuantity() || "Expired".equals(f.getStatus())) throw new IllegalArgumentException("Stock changed. Please regenerate.");
-            if(n>0){total+=n; records.add(recipient==null?new UsedRecord(f.getName(),n,LocalDate.now().toString()):new waste.DonationRecord(f.getName(),n,LocalDate.now().toString(),recipient,donationId,f.getDaysUntilExpiry()<=3));}
+            boolean duplicate=false; for(int k=0;k<i;k++)if(batches[k]==f)duplicate=true;
+            if(f==null || inventory.searchFood(f.getName(),f.getExpiryDate())!=f || duplicate || n<0 || n>f.getQuantity() || "Expired".equals(f.getStatus())) throw new IllegalArgumentException("Stock changed. Please regenerate.");
+            if(n>0){total+=n; records[recordCount++]=recipient==null?new UsedRecord(f.getName(),n,LocalDate.now().toString()):new waste.DonationRecord(f.getName(),n,LocalDate.now().toString(),recipient,donationId,f.getDaysUntilExpiry()<=3);}
         }
-        if(records.isEmpty()) throw new IllegalArgumentException("Confirm at least one consumed unit.");
+        if(recordCount==0) throw new IllegalArgumentException("Confirm at least one consumed unit.");
         if(total>Integer.MAX_VALUE) throw new IllegalArgumentException(InventoryLanguage.t("Usage total is too large."));
         int start=tracker.getCount();
-        try{for(UsageRecord r:records)tracker.addRecord(r);}catch(InvalidRecordException ex){while(tracker.getCount()>start)tracker.removeRecord(tracker.getCount()-1);throw ex;}
+        try{for(int k=0;k<recordCount;k++)tracker.addRecord(records[k]);}catch(InvalidRecordException ex){while(tracker.getCount()>start)tracker.removeRecord(tracker.getCount()-1);throw ex;}
         int j=0;
         for(int i=0;i<batches.length;i++){
             if(amounts[i]==0)continue;
             FoodItem f=batches[i]; int remaining=f.getQuantity()-amounts[i];
-            batchDates.put(records.get(j++),f.getExpiryDate());
+            batchDates.put(records[j++],f.getExpiryDate());
             if(remaining==0)inventory.deleteFood(f.getName(),f.getExpiryDate());
             else inventory.updateQuantity(f.getName(),f.getExpiryDate(),remaining);
         }

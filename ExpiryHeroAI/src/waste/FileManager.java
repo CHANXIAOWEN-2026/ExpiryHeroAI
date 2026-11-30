@@ -66,11 +66,11 @@ public class FileManager {
 
     // GUI history format includes the original inventory batch expiry date.
     public static void saveHistory(WasteTracker tracker,
-            java.util.Map<UsageRecord, java.time.LocalDate> dates,
+            BatchDates dates,
             java.nio.file.Path file) throws DataFileException {
         java.nio.file.Path temp = null;
         try {
-            java.util.List<String> lines = new java.util.ArrayList<>();
+            String[] lines = new String[tracker.getCount()];
             for (int i = 0; i < tracker.getCount(); i++) {
                 UsageRecord r = tracker.getRecord(i);
                 java.time.LocalDate expiry = dates.get(r);
@@ -86,12 +86,12 @@ public class FileManager {
                     WastedRecord w = (WastedRecord) r;
                     line += "|"+w.getPrice()+"|"+w.getReason();
                 }
-                lines.add(line);
+                lines[i]=line;
             }
             file = file.toAbsolutePath();
             java.nio.file.Files.createDirectories(file.getParent());
             temp = java.nio.file.Files.createTempFile(file.getParent(), "waste-", ".tmp");
-            java.nio.file.Files.write(temp, lines, java.nio.charset.StandardCharsets.UTF_8);
+            try (BufferedWriter out=java.nio.file.Files.newBufferedWriter(temp, java.nio.charset.StandardCharsets.UTF_8)) { for(String line:lines){out.write(line);out.newLine();} }
             try {
                 java.nio.file.Files.move(temp, file, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING);
@@ -106,17 +106,17 @@ public class FileManager {
     }
 
     public static void loadHistory(WasteTracker tracker,
-            java.util.Map<UsageRecord, java.time.LocalDate> dates,
+            BatchDates dates,
             java.nio.file.Path file) throws DataFileException {
         if (tracker.getCount() != 0 || !dates.isEmpty()) throw new DataFileException("History must be empty before loading");
         if (java.nio.file.Files.notExists(file)) return;
         WasteTracker checked = new WasteTracker();
-        java.util.IdentityHashMap<UsageRecord, java.time.LocalDate> checkedDates = new java.util.IdentityHashMap<>();
+        BatchDates checkedDates = new BatchDates();
         int lineNo = 0;
         long total = 0;
         double cost = 0;
-        try {
-            for (String line : java.nio.file.Files.readAllLines(file, java.nio.charset.StandardCharsets.UTF_8)) {
+        try (BufferedReader in=java.nio.file.Files.newBufferedReader(file, java.nio.charset.StandardCharsets.UTF_8)) {
+            String line; while ((line=in.readLine())!=null) {
                 lineNo++;
                 String[] p = line.split("\\|", -1);
                 boolean donated = p.length == 8 && "USED".equals(p[0]);
@@ -137,7 +137,7 @@ public class FileManager {
                 else {
                     double price = Double.parseDouble(p[5]);
                     if (!Double.isFinite(price) || price < 0 || !Double.isFinite(cost += price * quantity)
-                            || !java.util.Arrays.asList("EXPIRED", "SPOILED", "LEFTOVER").contains(p[6]))
+                            || !("EXPIRED".equals(p[6]) || "SPOILED".equals(p[6]) || "LEFTOVER".equals(p[6])))
                         throw new IllegalArgumentException("Invalid waste details");
                     r = new WastedRecord(name, quantity, p[3], price, p[6]);
                 }

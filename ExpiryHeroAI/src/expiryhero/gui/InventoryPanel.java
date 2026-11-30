@@ -12,8 +12,6 @@ import expiryhero.model.FoodItem;
 import java.awt.*;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.Arrays;
-import java.util.List;
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -54,7 +52,7 @@ public class InventoryPanel extends JPanel {
                 BorderFactory.createEmptyBorder(6, 12, 6, 12)));
         statusFilter.setFont(Theme.BODY_FONT);
         statusFilter.setPreferredSize(new Dimension(145, 38));
-        statusFilter.setBackground(Color.WHITE);
+        ModernDropdown.apply(statusFilter);
         tools.add(new JLabel("Search:"));
         tools.add(searchField);
         tools.add(statusFilter);
@@ -97,7 +95,7 @@ public class InventoryPanel extends JPanel {
         sorter = new TableRowSorter<>(model);
         table.setRowSorter(sorter);
         // ISO dates sort naturally; earliest date (most urgent) appears first.
-        sorter.setSortKeys(Arrays.asList(new RowSorter.SortKey(2, SortOrder.ASCENDING)));
+        sorter.toggleSortOrder(2);
         sorter.sort();
         searchField.getDocument().addDocumentListener(new DocumentListener() {
             @Override public void insertUpdate(DocumentEvent e) { updateFilter(); }
@@ -122,7 +120,7 @@ public class InventoryPanel extends JPanel {
         statusFilter.setRenderer(new DefaultListCellRenderer(){
             @Override public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus){
                 JLabel l=(JLabel)super.getListCellRendererComponent(list,value,index,selected,focus);
-                l.setText(InventoryLanguage.t(l.getText()));l.setFont(Theme.displayFont(l.getText(),Font.PLAIN,13));return l;
+                l.setText(InventoryLanguage.t(l.getText()));ModernDropdown.cell(l,index,selected);return l;
             }
         });
         statusFilter.setFont(Theme.displayFont(InventoryLanguage.t("All Status")+InventoryLanguage.t("Expiring Soon"),Font.PLAIN,13));table.getTableHeader().repaint();table.repaint();statusFilter.repaint();
@@ -140,7 +138,7 @@ public class InventoryPanel extends JPanel {
         });
     }
 
-    public void showFoods(List<FoodItem> foods) {
+    public void showFoods(FoodItem[] foods) {
         model.setRowCount(0);
         LocalDate today = LocalDate.now();
         for (FoodItem food : foods) {

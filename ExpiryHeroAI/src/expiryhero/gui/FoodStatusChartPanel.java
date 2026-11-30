@@ -11,7 +11,6 @@ package expiryhero.gui;
 import expiryhero.model.FoodItem;
 import java.awt.*;
 import java.awt.geom.Arc2D;
-import java.util.List;
 import javax.swing.*;
 
 /** A live doughnut chart and legend for the three expiry status categories. */
@@ -54,7 +53,7 @@ public class FoodStatusChartPanel extends RoundedPanel {
         refreshLabels();
     }
 
-    public void updateChart(List<FoodItem> foods) {
+    public void updateChart(FoodItem[] foods) {
         fresh = 0;
         soon = 0;
         expired = 0;

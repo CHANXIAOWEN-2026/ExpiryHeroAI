@@ -3,8 +3,6 @@ import expiryhero.model.FoodItem;
 import waste.WasteTracker;
 import waste.UsageRecord;
 import waste.WastedRecord;
-import java.util.Map;
-import java.util.TreeMap;
 import java.time.LocalDate;
 import java.util.Locale;
 
@@ -20,20 +18,25 @@ public final class WasteCoachFeature extends AIFeature {
         this(tracker,days,patterns,stock,money,compare,request,"English");
     }
     public WasteCoachFeature(WasteTracker tracker,int days,boolean patterns,FoodItem[] stock,boolean money,boolean compare,String request,String language){
+        this(tracker,days,patterns,stock,money,compare,request,language,true);
+    }
+    public WasteCoachFeature(WasteTracker tracker,int days,boolean patterns,FoodItem[] stock,boolean money,boolean compare,String request,String language,boolean matchLanguage){
         this.language=language==null?"English":language;
         LocalDate today=LocalDate.now();
-        current=WasteAnalysis.analyse(tracker,days==0?null:today.minusDays(days-1L),today);
-        previous=compare&&days>0?WasteAnalysis.previous(tracker,days,today):null;
-        Map<String,Long> detail=new TreeMap<>();
+        String filter=matchLanguage?languageCode(this.language):null;
+        current=WasteAnalysis.analyse(tracker,days==0?null:today.minusDays(days-1L),today,filter);
+        previous=compare&&days>0?WasteAnalysis.analyse(tracker,today.minusDays(2L*days-1),today.minusDays(days),filter):null;
+        WasteTotals<Long> detail=new WasteTotals<>(false);
         LocalDate start=days==0?null:today.minusDays(days-1L);
         for(int i=0;i<tracker.getCount();i++){
             UsageRecord r=tracker.getRecord(i); LocalDate d=LocalDate.parse(r.getDate());
             if(d.isAfter(today)||(start!=null&&d.isBefore(start)))continue;
+            if(filter!=null&&!RecipeFeature.matchesLanguage(r.getFoodName(),filter))continue;
             String key=r.getFoodName()+" | "+(r instanceof WastedRecord?"wasted: "+((WastedRecord)r).getReason():"consumed");
             detail.merge(key,(long)r.getQuantity(),Long::sum);
         }
         evidence=detail.toString();
-        this.patterns=patterns;this.stock=stock==null?null:RecipeFeature.eligibleLots(stock,RecipeFeature.Mode.LANGUAGE,languageCode(this.language));this.money=money;this.request=request;period=days==0?"All time":"Last "+days+" days";
+        this.patterns=patterns;this.stock=stock==null?null:RecipeFeature.eligibleLots(stock,matchLanguage?RecipeFeature.Mode.LANGUAGE:RecipeFeature.Mode.ALL,languageCode(this.language));this.money=money;this.request=request;period=days==0?"All time":"Last "+days+" days";
     }
     private static String languageCode(String language){
         switch(language){case "Simplified Chinese": return "zh"; case "Tamil": return "ta"; case "Bahasa Melayu": return "ms"; default: return "en";}
@@ -47,7 +50,7 @@ public final class WasteCoachFeature extends AIFeature {
         if(patterns)b.append("\nFood-specific consumed quantities and waste reasons: ").append(evidence).append("\nWasted by food: ").append(current.wastedByFood).append("\nReasons: ").append(current.wastedByReason);
         if(money)b.append("\nLoss by food (RM): ").append(current.lossByFood);
         if(previous!=null)b.append("\nPrevious period: ").append(previous.records==0?"No recorded data; do not infer improvement.":summary(previous));
-        if(stock!=null){b.append("\nCurrent in-date inventory matching selected language:");for(FoodItem f:stock)if(f!=null&&f.getQuantity()>0&&f.getDaysUntilExpiry()>=0)b.append("\n").append(f.getName()).append(": ").append(f.getQuantity()).append(" units, days to expiry: ").append(f.getDaysUntilExpiry());if(stock.length==0)b.append("\nNo eligible foods in selected language.");}
+        if(stock!=null){b.append("\nCurrent eligible in-date inventory:");for(FoodItem f:stock)if(f!=null&&f.getQuantity()>0&&f.getDaysUntilExpiry()>=0)b.append("\n").append(f.getName()).append(": ").append(f.getQuantity()).append(" units, days to expiry: ").append(f.getDaysUntilExpiry());if(stock.length==0)b.append("\nNo eligible foods for the selected filter.");}
         b.append("\nOptional user request: ").append(request).append("\nPrioritise the highest-impact actions. Each tip should connect a concrete recorded fact (food, quantity, expiry countdown, reason or recorded loss) to a feasible action and when to do it. Where inventory is supplied, propose a realistic next-meal or next-48-hour plan using named available foods and quantities no greater than stock; do not assume units are servings. Where patterns are supplied, distinguish expired, spoiled and leftover waste and tailor prevention to the specific food and reason. Do not claim repeated waste from a single record or infer demand from incomplete logs. Where money is enabled, prioritise recorded losses without promising savings. If evidence is sparse, acknowledge it and give a concrete tracking experiment rather than inventing habits. Respect disabled analysis preferences. Do not recommend consuming food unless safely stored and suitable to eat; never suggest extending a use-by date. Avoid generic advice unless linked to a specific fact. NEXT must be a measurable immediate action. Return only the following line format, with 3 to 5 distinct tips. No Markdown. Each tip must fit on one line. Use only the categories SHOP, STORAGE, EXPIRY, MEALS, TRACK, MONEY, OTHER.\nTIP|CATEGORY|Short title|Practical explanation\nNEXT|One concrete next action. Do not use the pipe character inside fields.");return b.toString();
     }
     public WasteAnalysis current(){return current;}

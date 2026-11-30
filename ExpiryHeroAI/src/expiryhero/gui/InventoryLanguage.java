@@ -1,10 +1,11 @@
 package expiryhero.gui;
 import java.awt.*;
-import java.util.*;
+import java.util.Objects;
+import expiryheroai.RecipeArrays.Pairs;
 import javax.swing.*;
 final class InventoryLanguage {
     private static int index=0;
-    private static final Map<String,String[]> map=new HashMap<>();
+    private static final Pairs<String,String[]> map=new Pairs<>();
     static {
         map.put("Save incomplete. Keep the application open and retry using Check Expiry.", new String[]{"Save incomplete. Keep the application open and retry using Check Expiry.","Simpanan belum lengkap. Biarkan aplikasi terbuka dan cuba Semak Tarikh Luput.","保存未完成。请保持应用打开并使用检查有效期重试。","சேமிப்பு முழுமையடையவில்லை. செயலியைத் திறந்துவைத்து மீண்டும் காலாவதியைச் சரிபார்க்கவும்."});
         map.put("Cannot load inventory. The original file will not be overwritten.", new String[]{"Cannot load inventory. The original file will not be overwritten.","Inventori tidak dapat dimuatkan. Fail asal tidak akan ditulis ganti.","无法加载库存。原文件不会被覆盖。","இருப்பை ஏற்ற முடியவில்லை. அசல் கோப்பு மேலெழுதப்படாது."});
@@ -127,7 +128,7 @@ final class InventoryLanguage {
         map.put("Total waste cost", new String[]{"Total waste cost","Jumlah kos pembaziran","浪费总成本","மொத்த வீணாக்கச் செலவு"});
         map.put("Waste by reason", new String[]{"Waste by reason","Pembaziran mengikut sebab","按原因统计浪费","காரணப்படி வீணாக்கம்"});
     }
-    static void set(String code){index=Arrays.asList("en","ms","zh","ta").indexOf(code);if(index<0)index=0;}
+    static void set(String code){index=0;String[] codes={"en","ms","zh","ta"};for(int i=0;i<codes.length;i++)if(codes[i].equals(code))index=i;}
     static String pick(String en,String ms,String zh,String ta){return new String[]{en,ms,zh,ta}[index];}
     static void font(JComponent c,String text){Font f=c.getFont();c.setFont(Theme.displayFont(text,f.getStyle(),f.getSize()));}
     static String t(String s){if(s==null)return null;if(s.matches("[0-9]+ days?")){String n=s.split(" ")[0];return pick(s,n+" hari",n+" 天",n+" நாட்கள்");}String[] a=map.get(s);return a==null?s:a[index];}

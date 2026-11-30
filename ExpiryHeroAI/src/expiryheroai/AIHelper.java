@@ -12,25 +12,28 @@ public class AIHelper {
 
     /** Ask ILMU for one reply or give the feature a reason to use its offline answer. */
     public String ask(String prompt) throws AIServiceException {
-        String key = readSetting("API_KEY", "");
-        if (key.isEmpty()) {
-            throw new AIServiceException("AI is offline (no API key in config.txt). "
-                    + "Showing a local suggestion instead.");
-        }
-        if (prompt.isEmpty()) {
-            throw new AIServiceException("No ingredients to send to ILMU.");
-        }
-        String model = readSetting("MODEL", "ilmu-mini-v3.3");
+        String key, model;
+        try {key=APIConfig.read("API_KEY", "");model=APIConfig.read("MODEL", "ilmu-mini-v3.3");}
+        catch(IOException e){throw new AIServiceException("Cannot read AI configuration.");}
+        return request(prompt,key,model,1600);
+    }
+    public void testConnection(String key,String model) throws AIServiceException {
+        request("Reply OK.",key,model,16);
+    }
+    private String request(String prompt,String key,String model,int tokens) throws AIServiceException {
+        if(key.isBlank()) throw new AIServiceException("AI is offline (no API key). Showing a local suggestion instead.");
+        if(prompt.isEmpty()) throw new AIServiceException("No ingredients to send to ILMU.");
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) URI.create(ENDPOINT).toURL().openConnection();
+            connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(5000);
             connection.setReadTimeout(30000);
             connection.setRequestMethod("POST");
             connection.setRequestProperty("Authorization", "Bearer " + key);
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             connection.setDoOutput(true);
-            send(connection, model, prompt);
+            send(connection, model, prompt, tokens);
             int status = connection.getResponseCode();
             if (status != 200) {
                 throw new AIServiceException("ILMU returned HTTP " + status + ".");
@@ -49,30 +52,11 @@ public class AIHelper {
         }
     }
 
-    /** Find one setting in config.txt or keep its default value. */
-    private String readSetting(String name, String fallback) {
-        try (Scanner in = new Scanner(new File("config.txt"), "UTF-8")) {
-            while (in.hasNextLine()) {
-                String line = in.nextLine();
-                int split = line.indexOf('=');
-                if (split >= 0 && line.substring(0, split).trim().equalsIgnoreCase(name)) {
-                    String value = line.substring(split + 1).trim();
-                    if (!value.isEmpty() || name.equals("API_KEY")) {
-                        fallback = value;
-                    }
-                }
-            }
-        } catch (FileNotFoundException error) {
-            return fallback;
-        }
-        return fallback;
-    }
-
     /** Write the model and prompt into the request body. */
-    private void send(HttpURLConnection connection, String model, String prompt)
+    private void send(HttpURLConnection connection, String model, String prompt, int tokens)
             throws IOException {
         String body = "{\"model\":" + quote(model) + ",\"messages\":[{\"role\":\"user\","
-                + "\"content\":" + quote(prompt) + "}],\"max_tokens\":1600}";
+                + "\"content\":" + quote(prompt) + "}],\"max_tokens\":" + tokens + "}";
         try (OutputStream out = connection.getOutputStream()) {
             out.write(body.getBytes(UTF_8));
         }

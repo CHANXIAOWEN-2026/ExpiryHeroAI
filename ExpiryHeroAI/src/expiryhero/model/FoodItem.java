@@ -54,7 +54,7 @@ public class FoodItem
 
         if (days < 0) {
             return "Expired";
-        } else if (days <= 3) {
+        } else if (days <= expiryhero.settings.ExpiryPreferences.getAlertDays()) {
             return "Expiring Soon";
         } else {
             return "Fresh";

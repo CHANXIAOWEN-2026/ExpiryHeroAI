@@ -8,13 +8,13 @@ package expiryhero.gui;
  * @author 404 Error
  */
 import expiryhero.model.FoodItem;
+import expiryhero.exception.InvalidFoodException;
 import expiryhero.model.InventoryManager;
 import expiryhero.storage.InventoryFileManager;
 import java.io.IOException;
 import java.awt.*;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import javax.swing.*;
 
 public class MainFrame extends JFrame {
@@ -24,10 +24,11 @@ public class MainFrame extends JFrame {
     private WasteTrackerPanel wastePanel;
     private boolean saveFailed;
 
-    private ArrayList<FoodItem> getFoods() {
-        ArrayList<FoodItem> result = new ArrayList<>();
-        for (int i = 0; i < inventory.getCount(); i++) {
-            result.add(inventory.getFoodAt(i));
+    private FoodItem[] getFoods() {
+        int count = inventory.getCount();
+        FoodItem[] result = new FoodItem[count];
+        for (int i = 0; i < count; i++) {
+            result[i] = inventory.getFoodAt(i);
         }
         return result;
     }
@@ -112,8 +113,17 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         workspace.add(buttons, BorderLayout.SOUTH);
         for (JButton b : new JButton[]{add,update,updateDate,remove,check}) b.putClientProperty("inventory.action",true);
         Runnable translate = () -> { InventoryLanguage.set(settingsPanel.getLanguage()); InventoryLanguage.dialogDefaults(); InventoryLanguage.apply(sidebar); sidebar.refreshImpactLanguage(); impactPanel.refresh(); InventoryLanguage.apply(workspace); aiPanel.refreshLanguage(); inventoryPanel.refreshLanguage(); wastePanel.refreshLanguage(); wastePanel.refresh(); rightPanel.updateAlerts(getFoods()); rightPanel.updateChart(getFoods()); rightPanel.updateTips(getFoods()); workspace.revalidate(); workspace.repaint(); sidebar.revalidate(); sidebar.repaint(); };
-        settingsPanel.onReset(() -> resetRecords(aiPanel));
+        settingsPanel.onReset(() -> {boolean ok=resetRecords(aiPanel);if(ok)impactPanel.refresh();return ok;});
+        settingsPanel.onBackup(() -> manageBackup(aiPanel,false,impactPanel));
+        settingsPanel.onRestore(() -> manageBackup(aiPanel,true,impactPanel));
         settingsPanel.onLanguageChange(translate);
+        settingsPanel.allowExpiryChange(aiPanel::isIdle);
+        settingsPanel.onExpiryChange(() -> {
+            refreshDisplays();
+            aiPanel.resetResponse();
+            aiPanel.refresh();
+            wastePanel.refresh();
+        });
         translate.run();
 
         if (!wastePanel.isHistoryReady()) throw new IllegalStateException("Cannot load waste history. Original files preserved.");
@@ -260,6 +270,25 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         }
     }
 
+    private void manageBackup(AISuggestionsPanel ai,boolean restore,CommunityImpactPanel impact){
+        if(!ai.isIdle()){JOptionPane.showMessageDialog(this,InventoryLanguage.pick("Wait for AI generation to finish.","Tunggu penjanaan AI selesai.","请等待 AI 生成完成。","AI உருவாக்கம் முடியும் வரை காத்திருக்கவும்."));return;}
+        JFileChooser chooser=new JFileChooser();chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("ZIP (*.zip)","zip"));
+        if(!restore)chooser.setSelectedFile(new java.io.File("ExpiryHero-"+java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))+".zip"));
+        if((restore?chooser.showOpenDialog(this):chooser.showSaveDialog(this))!=JFileChooser.APPROVE_OPTION)return;
+        java.nio.file.Path target=chooser.getSelectedFile().toPath();if(!restore&&!target.toString().toLowerCase(java.util.Locale.ROOT).endsWith(".zip"))target=java.nio.file.Paths.get(target+".zip");
+        java.nio.file.Path stage=null;boolean committing=false;
+        try{
+            if(restore){stage=expiryhero.storage.StorageCoordinator.stage();expiryhero.storage.RecordBackup.validateAndStage(target,stage);
+                if(JOptionPane.showConfirmDialog(this,InventoryLanguage.pick("Replace current records? A safety backup will be created.","Gantikan rekod semasa? Sandaran akan dibuat.","替换当前记录？将创建安全备份。","தற்போதைய பதிவுகளை மாற்றவா? காப்புப்பிரதி உருவாக்கப்படும்."),"ExpiryHero AI",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;}
+            refreshTable();if(saveFailed)return;
+            if(restore){expiryhero.storage.StorageCoordinator.protectedBackup();committing=true;expiryhero.storage.StorageCoordinator.commit(stage);
+                while(inventory.getCount()>0){FoodItem f=inventory.getFoodAt(0);inventory.deleteFood(f.getName(),f.getExpiryDate());}storage.load(inventory);wastePanel.reloadRecords();if(!wastePanel.isHistoryReady())throw new IOException("History reload failed");refreshDisplays();ai.resetResponse();ai.refresh();impact.refresh();committing=false;
+            }else expiryhero.storage.RecordBackup.exportTo(target);
+            JOptionPane.showMessageDialog(this,InventoryLanguage.pick("Operation completed.","Operasi selesai.","操作完成。","செயல் முடிந்தது."));
+        }catch(Exception ex){JOptionPane.showMessageDialog(this,InventoryLanguage.pick("Data operation failed.","Operasi data gagal.","数据操作失败。","தரவு செயல் தோல்வி.")+"\n"+ex.getMessage());if(committing){storageReady=false;dispose();System.exit(1);}}
+        finally{expiryhero.storage.StorageCoordinator.cleanup(stage);}
+    }
+
     private boolean resetRecords(AISuggestionsPanel aiPanel) {
         if (!aiPanel.isIdle()) { JOptionPane.showMessageDialog(this, InventoryLanguage.pick("Wait for AI generation to finish.","Tunggu penjanaan AI selesai.","请等待 AI 生成完成。","AI உருவாக்கம் முடியும் வரை காத்திருக்கவும்.")); return false; }
         java.nio.file.Path stage=null;
@@ -268,7 +297,7 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
             expiryhero.storage.StorageCoordinator.protectedBackup();
             stage=expiryhero.storage.StorageCoordinator.stage();
             new InventoryFileManager(stage.resolve("inventory.txt")).save(new InventoryManager());
-            waste.FileManager.saveHistory(new waste.WasteTracker(),new java.util.IdentityHashMap<waste.UsageRecord,LocalDate>(),stage.resolve("waste_history.txt"));
+            waste.FileManager.saveHistory(new waste.WasteTracker(),new waste.BatchDates(),stage.resolve("waste_history.txt"));
             expiryhero.storage.StorageCoordinator.commit(stage);
         } catch(Exception ex) {
             JOptionPane.showMessageDialog(this,InventoryLanguage.pick("Reset failed. Records were not cleared in memory. Backup may exist.","Tetapan semula gagal.","重置失败。内存记录未清空。","மீட்டமைப்பு தோல்வியடைந்தது.")+"\n"+ex.getMessage());return false;
@@ -291,7 +320,11 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
                 JOptionPane.showMessageDialog(this, InventoryLanguage.t("Save incomplete. Keep the application open and retry using Check Expiry.") + "\n" + ex.getMessage(), InventoryLanguage.t("Storage error"), JOptionPane.ERROR_MESSAGE);
             } finally { expiryhero.storage.StorageCoordinator.cleanup(stage); }
         }
-        ArrayList<FoodItem> foods = getFoods();
+        refreshDisplays();
+    }
+
+    private void refreshDisplays() {
+        FoodItem[] foods = getFoods();
         inventoryPanel.showFoods(foods);
         int fresh = 0, soon = 0, expired = 0;
         for (FoodItem food : foods) {
@@ -301,7 +334,7 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
                 case "Fresh": fresh++; break;
             }
         }
-        dashboardPanel.updateCounts(foods.size(), fresh, soon, expired);
+        dashboardPanel.updateCounts(foods.length, fresh, soon, expired);
         rightPanel.updateAlerts(foods);
         rightPanel.updateChart(foods);
         rightPanel.updateTips(foods);
@@ -311,16 +344,16 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         try {
             String name = foodFormPanel.getFoodName();
             if (name.isEmpty()) {
-                throw new IllegalArgumentException(InventoryLanguage.t("Food name cannot be empty."));
+                throw new InvalidFoodException(InventoryLanguage.t("Food name cannot be empty."));
             }
             int quantity = Integer.parseInt(foodFormPanel.getQuantityText());
             if (quantity <= 0) {
-                throw new IllegalArgumentException(InventoryLanguage.t("Quantity must be greater than zero."));
+                throw new InvalidFoodException(InventoryLanguage.t("Quantity must be greater than zero."));
             }
             LocalDate expiryDate = LocalDate.parse(foodFormPanel.getExpiryText());
             FoodItem existing = inventory.searchFood(name, expiryDate);
             if (existing != null && (long) existing.getQuantity() + quantity > Integer.MAX_VALUE) {
-                throw new IllegalArgumentException(InventoryLanguage.t("Quantity is too large."));
+                throw new InvalidFoodException(InventoryLanguage.t("Quantity is too large."));
             }
             if (!inventory.addFood(new FoodItem(name, quantity, expiryDate))) {
                 JOptionPane.showMessageDialog(this, InventoryLanguage.t("Inventory is full (100 records)."));
@@ -335,7 +368,7 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
         } catch (DateTimeParseException ex) {
             JOptionPane.showMessageDialog(this,
                     InventoryLanguage.t("Please use YYYY-MM-DD for expiry date."));
-        } catch (IllegalArgumentException ex) {
+        } catch (InvalidFoodException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage());
         }
     }
@@ -490,7 +523,7 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
 
     private void checkExpiry() {
         refreshTable();
-        ArrayList<FoodItem> foods = getFoods();
+        FoodItem[] foods = getFoods();
         int fresh = 0, soon = 0, expired = 0;
         for (FoodItem food : foods) {
             switch (food.getStatus()) {

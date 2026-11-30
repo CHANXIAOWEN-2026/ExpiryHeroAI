@@ -31,3 +31,18 @@ replay_pid*
 config.txt
 .env
 data/
+
+config-*.tmp
+ai_log.txt
+
+# Personal application data
+inventory.txt
+waste_history.txt
+share_list.txt
+settings.properties
+
+# Windows shortcuts
+*.lnk
+
+# Private environment configuration
+.env.*

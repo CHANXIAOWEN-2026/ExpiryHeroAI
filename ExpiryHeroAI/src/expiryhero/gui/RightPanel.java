@@ -9,7 +9,6 @@ package expiryhero.gui;
  * @author Chan Xiao Wen - 404 ERROR
  */
 import java.awt.*;
-import java.util.List;
 import javax.swing.*;
 import expiryhero.model.FoodItem;
 public class RightPanel extends JPanel {
@@ -44,9 +43,9 @@ public class RightPanel extends JPanel {
     gbc.insets = new Insets(0, 0, 0, 0);
     add(tips, gbc);
 }
-    public void updateAlerts(List<FoodItem> foods) { alerts.updateAlerts(foods); }
-    public void updateChart(List<FoodItem> foods) { chart.updateChart(foods); }
-    public void updateTips(List<FoodItem> foods) { tips.updateTips(foods); }
+    public void updateAlerts(FoodItem[] foods) { alerts.updateAlerts(foods); }
+    public void updateChart(FoodItem[] foods) { chart.updateChart(foods); }
+    public void updateTips(FoodItem[] foods) { tips.updateTips(foods); }
 }
 
 
