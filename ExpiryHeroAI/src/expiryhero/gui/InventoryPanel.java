@@ -26,6 +26,31 @@ public class InventoryPanel extends JPanel {
     private final JComboBox<String> statusFilter = new JComboBox<>(
             new String[]{"All Status", "Fresh", "Expiring Soon", "Expired"});
 
+    private final JComboBox<String> languageFilter = new JComboBox<>(
+            new String[]{"Match selected language", "All ingredients"});
+
+    private void configureLanguageFilter() {
+        ModernDropdown.apply(languageFilter);
+        languageFilter.setPreferredSize(new Dimension(270, 38));
+        languageFilter.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value,
+                    int index, boolean selected, boolean focus) {
+                super.getListCellRendererComponent(list, value, index, selected, focus);
+                setText("All ingredients".equals(value)
+                        ? InventoryLanguage.pick("All ingredients", "Semua bahan", "所有食材", "அனைத்து உணவுப் பொருட்கள்")
+                        : InventoryLanguage.pick("Match selected language", "Padankan bahasa dipilih", "匹配所选语言", "தேர்ந்தெடுத்த மொழியுடன் பொருந்தும்"));
+                ModernDropdown.cell(this, index, selected);
+                return this;
+            }
+        });
+    }
+
+    private boolean matchesSelectedLanguage(String foodName) {
+        return languageFilter.getSelectedIndex() == 1
+                || expiryheroai.RecipeFeature.matchesLanguage(foodName,
+                        InventoryLanguage.pick("en", "ms", "zh", "ta"));
+    }
+
     public InventoryPanel() {
         super(new BorderLayout());
         setOpaque(false);
@@ -40,9 +65,9 @@ public class InventoryPanel extends JPanel {
         JLabel title = new JLabel("\u2261  Food Inventory");
         title.setFont(new Font("Segoe UI", Font.BOLD, 20));
         title.setForeground(Theme.DARK_GREEN);
-        header.add(title, BorderLayout.WEST);
+        header.add(title, BorderLayout.NORTH);
 
-        JPanel tools = new JPanel(new FlowLayout(FlowLayout.RIGHT, 9, 0));
+        JPanel tools = new JPanel(new GridBagLayout());
         tools.setOpaque(false);
         searchField.setFont(new Font(Font.DIALOG, Font.PLAIN, 14));
         searchField.setToolTipText("Search by food name");
@@ -53,10 +78,20 @@ public class InventoryPanel extends JPanel {
         statusFilter.setFont(Theme.BODY_FONT);
         statusFilter.setPreferredSize(new Dimension(145, 38));
         ModernDropdown.apply(statusFilter);
-        tools.add(new JLabel("Search:"));
-        tools.add(searchField);
-        tools.add(statusFilter);
-        header.add(tools, BorderLayout.EAST);
+        GridBagConstraints tool = new GridBagConstraints();
+        tool.gridy = 0;
+        tool.insets = new Insets(0, 0, 0, 8);
+        tool.fill = GridBagConstraints.HORIZONTAL;
+        tools.add(new JLabel("Search:"), tool);
+        tool.weightx = 1;
+        tools.add(searchField, tool);
+        tool.weightx = 0.65;
+        tools.add(statusFilter, tool);
+        header.add(tools, BorderLayout.CENTER);
+        configureLanguageFilter();
+        tool.weightx = 1;
+        tool.insets = new Insets(0, 0, 0, 0);
+        tools.add(languageFilter, tool);
         card.add(header, BorderLayout.NORTH);
 
         model = new DefaultTableModel(
@@ -103,6 +138,7 @@ public class InventoryPanel extends JPanel {
             @Override public void changedUpdate(DocumentEvent e) { updateFilter(); }
         });
         statusFilter.addActionListener(e -> updateFilter());
+        languageFilter.addActionListener(e -> updateFilter());
 
         JScrollPane scroll = new JScrollPane(table);
         styleScrollBar(scroll);
@@ -123,6 +159,8 @@ public class InventoryPanel extends JPanel {
                 l.setText(InventoryLanguage.t(l.getText()));ModernDropdown.cell(l,index,selected);return l;
             }
         });
+        languageFilter.repaint();
+        updateFilter();
         statusFilter.setFont(Theme.displayFont(InventoryLanguage.t("All Status")+InventoryLanguage.t("Expiring Soon"),Font.PLAIN,13));table.getTableHeader().repaint();table.repaint();statusFilter.repaint();
     }
     private void updateFilter() {
@@ -132,7 +170,8 @@ public class InventoryPanel extends JPanel {
             @Override public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> entry) {
                 String foodName = String.valueOf(entry.getValue(0)).toLowerCase();
                 String foodStatus = String.valueOf(entry.getValue(3));
-                return foodName.contains(query)
+                return matchesSelectedLanguage(String.valueOf(entry.getValue(0)))
+                        && foodName.contains(query)
                         && ("All Status".equals(status) || foodStatus.equals(status));
             }
         });

@@ -46,6 +46,12 @@ public class WasteTracker {
         return true;
     }
 
+    public void replaceRecord(int index, UsageRecord record) throws InvalidRecordException {
+        if(index<0 || index>=count || record==null || record.getFoodName()==null || record.getFoodName().trim().isEmpty() || record.getQuantity()<=0)
+            throw new InvalidRecordException("Invalid replacement record");
+        records[index]=record;
+    }
+
     public int getCount() {
         return count;
     }

@@ -15,6 +15,12 @@ public class WasteTrackerPanel extends JPanel {
     private final waste.BatchDates batchDates = new waste.BatchDates();
     private final java.nio.file.Path historyFile = java.nio.file.Paths.get("data", "waste_history.txt").toAbsolutePath();
     private boolean historyReady;
+    private JTable historyTable;
+    private JButton usedButton, wastedButton, updateButton, clearButton;
+    private boolean refreshing;
+    private int editing = -1;
+    private FoodItem editDisplay;
+
 
     private final JComboBox<FoodItem> foods = new JComboBox<>();
     private final JSpinner quantity = new JSpinner(new SpinnerNumberModel(1, 1, Integer.MAX_VALUE, 1));
@@ -27,6 +33,33 @@ public class WasteTrackerPanel extends JPanel {
     private final DefaultTableModel history = new DefaultTableModel(new String[]{"Date", "Food", "Quantity", "Type", "Reason", "Loss (RM)"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
     };
+
+    private final JComboBox<String> languageFilter = new JComboBox<>(
+            new String[]{"Match selected language", "All ingredients"});
+
+    private void configureLanguageFilter() {
+        ModernDropdown.apply(languageFilter);
+        languageFilter.setPreferredSize(new Dimension(270, 38));
+        languageFilter.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> list, Object value,
+                    int index, boolean selected, boolean focus) {
+                super.getListCellRendererComponent(list, value, index, selected, focus);
+                setText("All ingredients".equals(value)
+                        ? InventoryLanguage.pick("All ingredients", "Semua bahan", "所有食材", "அனைத்து உணவுப் பொருட்கள்")
+                        : InventoryLanguage.pick("Match selected language", "Padankan bahasa dipilih", "匹配所选语言", "தேர்ந்தெடுத்த மொழியுடன் பொருந்தும்"));
+                ModernDropdown.cell(this, index, selected);
+                return this;
+            }
+        });
+    }
+
+    private boolean matchesSelectedLanguage(String foodName) {
+        return languageFilter.getSelectedIndex() == 1
+                || expiryheroai.RecipeFeature.matchesLanguage(foodName,
+                        InventoryLanguage.pick("en", "ms", "zh", "ta"));
+    }
+
+    private Runnable refreshHistoryFilter;
 
     public WasteTrackerPanel(InventoryManager inventory, Runnable inventoryChanged) {
         this.inventory = inventory;
@@ -78,24 +111,35 @@ public class WasteTrackerPanel extends JPanel {
         foods.setRenderer(new DefaultListCellRenderer() {
             @Override public Component getListCellRendererComponent(JList<?> list,Object value,int index,boolean selected,boolean focus) {
                 super.getListCellRendererComponent(list,value,index,selected,focus);
-                if(value instanceof FoodItem) { FoodItem f=(FoodItem)value; setText(f.getName()+" | "+f.getExpiryDate()+" | "+InventoryLanguage.t("Available: ")+f.getQuantity()); InventoryLanguage.font(this,getText()); }
+                if(value instanceof FoodItem) { FoodItem f=(FoodItem)value; setText(f.getName()+" | "+(f.getExpiryDate()==null?"—":f.getExpiryDate())+" | "+InventoryLanguage.t("Available: ")+f.getQuantity()); InventoryLanguage.font(this,getText()); }
                 ModernDropdown.cell(this,index,selected); return this;
             }
         });
-        JPanel fields=transparent(new GridLayout(2,2,10,6));
-        fields.add(field("Food batch",foods)); fields.add(field("Quantity",quantity));
-        fields.add(field("Waste reason",reason)); fields.add(field("Unit price (RM, waste only)",price));
+        JPanel fields=transparent(new GridBagLayout());
+        String[] fieldNames={"Food batch","Quantity","Waste reason","Unit price (RM, waste only)"};
+        JComponent[] inputs={foods,quantity,reason,price};
+        double[] weights={0.42,0.13,0.25,0.20};
+        for(int i=0;i<inputs.length;i++) {
+            GridBagConstraints c=new GridBagConstraints(); c.gridx=i; c.gridy=0;
+            c.weightx=weights[i]; c.fill=GridBagConstraints.HORIZONTAL;
+            c.insets=new Insets(0,0,0,i==3?0:6);
+            JPanel f=field(fieldNames[i],inputs[i]); f.setMinimumSize(new Dimension(0,50));
+            f.setPreferredSize(new Dimension(0,50)); fields.add(f,c);
+        }
         form.add(fields,BorderLayout.CENTER);
-        JPanel actions=transparent(new GridLayout(1,2,10,0));
-        JButton used=button("+ Record Used",Theme.GREEN), wasted=button("×  Record Waste",Theme.RED);
-        used.addActionListener(e->record(false)); wasted.addActionListener(e->record(true));
-        actions.add(used); actions.add(wasted); form.add(actions,BorderLayout.SOUTH);
+        JPanel actions=transparent(new GridLayout(1,4,6,0));
+        usedButton=button("+ Record Used",Theme.GREEN); wastedButton=button("×  Record Waste",Theme.RED);
+        updateButton=button("Update Record",purple); clearButton=button("Clear",new Color(105,105,125));
+        usedButton.addActionListener(e->record(false)); wastedButton.addActionListener(e->record(true));
+        updateButton.addActionListener(e->updateSelected()); clearButton.addActionListener(e->clearEditor());
+        actions.add(usedButton); actions.add(wastedButton); actions.add(updateButton); actions.add(clearButton);
+        form.add(actions,BorderLayout.SOUTH);
         left.add(form,BorderLayout.NORTH);
         RoundedPanel historyPanel=panel(Color.WHITE,12);
         historyPanel.setLayout(new BorderLayout(0,8));
         JPanel historyTop=transparent(new BorderLayout(0,6));
         historyTop.add(label("Usage & Waste History",18,Theme.DARK_GREEN,true),BorderLayout.NORTH);
-        JPanel tools=transparent(new BorderLayout(8,0));
+        JPanel tools=transparent(new GridLayout(1,3,8,0));
         JComboBox<String> filter=new JComboBox<>(new String[]{"All Records","Used","Wasted"});
         historyFilter=filter; filter.setRenderer(translatedCombo(false)); reason.setRenderer(translatedCombo(true));
         ModernDropdown.apply(foods); ModernDropdown.apply(reason); ModernDropdown.apply(filter);
@@ -103,8 +147,10 @@ public class WasteTrackerPanel extends JPanel {
         filter.setPreferredSize(new Dimension(195,38));
         filter.setFont(Theme.BODY_FONT);
         remove.setPreferredSize(new Dimension(Math.max(180, remove.getFontMetrics(remove.getFont()).stringWidth(remove.getText())+40),38));
-        tools.add(filter,BorderLayout.WEST); tools.add(remove,BorderLayout.EAST);
-        historyTop.add(tools,BorderLayout.SOUTH); historyPanel.add(historyTop,BorderLayout.NORTH);
+        configureLanguageFilter();
+        tools.add(filter); tools.add(languageFilter); tools.add(remove);
+        historyTop.add(tools,BorderLayout.CENTER);
+        historyPanel.add(historyTop,BorderLayout.NORTH);
         JTable table=new JTable(history) {
             @Override public Component prepareRenderer(javax.swing.table.TableCellRenderer renderer,int row,int column) {
                 Component c=super.prepareRenderer(renderer,row,column);
@@ -115,6 +161,7 @@ public class WasteTrackerPanel extends JPanel {
                 return c;
             }
         };
+        historyTable=table;
         table.setRowHeight(38);
         table.setDefaultRenderer(Object.class,new javax.swing.table.DefaultTableCellRenderer(){
             @Override public Component getTableCellRendererComponent(JTable t,Object v,boolean sel,boolean focus,int r,int c){
@@ -128,8 +175,22 @@ public class WasteTrackerPanel extends JPanel {
         table.setSelectionBackground(new Color(187,221,251));
         javax.swing.table.TableRowSorter<DefaultTableModel> sorter=new javax.swing.table.TableRowSorter<>(history);
         table.setRowSorter(sorter);
-        filter.addActionListener(e->{int i=filter.getSelectedIndex(); sorter.setRowFilter(i==0?null:RowFilter.regexFilter(i==1?"^USED$":"^WASTED$",3)); table.clearSelection();});
+        refreshHistoryFilter = () -> {
+            final int status = filter.getSelectedIndex();
+            sorter.setRowFilter(new RowFilter<DefaultTableModel, Integer>() {
+                @Override public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> entry) {
+                    String type = String.valueOf(entry.getValue(3));
+                    return matchesSelectedLanguage(String.valueOf(entry.getValue(1)))
+                            && (status == 0 || (status == 1 ? "USED" : "WASTED").equals(type));
+                }
+            });
+            table.clearSelection();
+        };
+        filter.addActionListener(e -> refreshHistoryFilter.run());
+        languageFilter.addActionListener(e -> refreshHistoryFilter.run());
+        refreshHistoryFilter.run();
         remove.addActionListener(e->removeRecord(table));
+        table.getSelectionModel().addListSelectionListener(e->{if(!e.getValueIsAdjusting()&&!refreshing) selectHistory();});
         table.getTableHeader().setDefaultRenderer(new javax.swing.table.DefaultTableCellRenderer(){
             @Override public Component getTableCellRendererComponent(JTable t,Object v,boolean sel,boolean focus,int r,int c){
                 super.getTableCellRendererComponent(t,v,sel,focus,r,c); setBackground(Theme.GREEN); setForeground(Color.WHITE); setFont(Theme.BUTTON_FONT); setText(InventoryLanguage.t(String.valueOf(v))); InventoryLanguage.font(this,getText()); setHorizontalAlignment(CENTER); return this;
@@ -176,6 +237,10 @@ public class WasteTrackerPanel extends JPanel {
         reason.setFont(Theme.displayFont(reasonText("EXPIRED")+reasonText("SPOILED")+reasonText("LEFTOVER"),Font.PLAIN,14));
         historyFilter.setFont(Theme.displayFont(InventoryLanguage.t("All Records")+InventoryLanguage.t("Used")+InventoryLanguage.t("Wasted"),Font.PLAIN,14));
         foods.setFont(new Font(Font.DIALOG,Font.PLAIN,14));
+        updateButton.setText(InventoryLanguage.pick("Update Record","Kemas kini","更新记录","பதிவைப் புதுப்பி"));
+        clearButton.setText(InventoryLanguage.pick("Clear","Kosongkan","清空","அழி"));
+        InventoryLanguage.font(updateButton,updateButton.getText()); InventoryLanguage.font(clearButton,clearButton.getText());
+        languageFilter.repaint(); refreshHistoryFilter.run();
         reason.repaint(); historyFilter.repaint(); foods.repaint(); revalidate(); repaint();
     }
     private String reasonText(String v){switch(v.toUpperCase(java.util.Locale.ROOT)){case "EXPIRED":return InventoryLanguage.t("Expired");case "SPOILED":return InventoryLanguage.t("Spoiled");case "LEFTOVER":return InventoryLanguage.t("Leftover");default:return v;}}
@@ -185,7 +250,7 @@ public class WasteTrackerPanel extends JPanel {
     private RoundedPanel panel(Color color,int padding){ RoundedPanel p=new RoundedPanel(color,24); p.setBorder(BorderFactory.createEmptyBorder(padding,padding,padding+4,padding)); return p; }
     private JLabel label(String text,int size,Color color,boolean bold){ JLabel l=new JLabel(text); l.setFont(new Font("Segoe UI",bold?Font.BOLD:Font.PLAIN,size)); l.setForeground(color); return l; }
     private JPanel field(String name,JComponent input){ JPanel p=transparent(new BorderLayout(0,3)); p.add(label(name,13,Theme.TEXT,true),BorderLayout.NORTH); input.setFont(Theme.BODY_FONT); input.setBackground(Color.WHITE); input.setBorder(BorderFactory.createLineBorder(Theme.BORDER)); input.setPreferredSize(new Dimension(100,32)); p.add(input,BorderLayout.CENTER); return p; }
-    private JButton button(String text,Color color){ JButton b=new JButton(text){ @Override protected void paintComponent(Graphics g){ Graphics2D p=(Graphics2D)g.create(); p.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON); p.setColor(getModel().isPressed()?color.darker():getModel().isRollover()?color.brighter():color); p.fillRoundRect(0,0,getWidth(),getHeight(),18,18); p.dispose(); super.paintComponent(g); }}; b.setFont(Theme.BUTTON_FONT); b.setForeground(Color.WHITE); b.setContentAreaFilled(false); b.setBorderPainted(false); b.setFocusPainted(false); b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)); b.setPreferredSize(new Dimension(120,38)); return b; }
+    private JButton button(String text,Color color){ JButton b=new JButton(text){ @Override protected void paintComponent(Graphics g){ Graphics2D p=(Graphics2D)g.create(); p.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON); p.setColor(!isEnabled()?Color.GRAY:getModel().isPressed()?color.darker():getModel().isRollover()?color.brighter():color); p.fillRoundRect(0,0,getWidth(),getHeight(),18,18); p.dispose(); super.paintComponent(g); }}; b.setFont(Theme.BUTTON_FONT); b.setForeground(Color.WHITE); b.setContentAreaFilled(false); b.setBorderPainted(false); b.setFocusPainted(false); b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)); b.setPreferredSize(new Dimension(120,38)); return b; }
     private class WasteChart extends JPanel {
         WasteChart(){setOpaque(false); setPreferredSize(new Dimension(220,190));}
         @Override protected void paintComponent(Graphics g){ super.paintComponent(g); Graphics2D p=(Graphics2D)g.create(); p.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
@@ -220,7 +285,8 @@ public class WasteTrackerPanel extends JPanel {
         FileManager.saveHistory(tracker, batchDates, target);
     }
     public void refresh() {
-
+        refreshing=true;
+        clearEditor();
         foods.removeAllItems();
         for(int i=0;i<inventory.getCount();i++) foods.addItem(inventory.getFoodAt(i));
         quantity.setValue(1);
@@ -236,6 +302,48 @@ public class WasteTrackerPanel extends JPanel {
         }
         most.setText(tracker.getCount()==0 || tracker.getTotalQuantityByType("WASTED")==0 ? InventoryLanguage.t("None") : tracker.getMostWastedFood()); InventoryLanguage.font(most,most.getText());
         chart.repaint();
+        refreshing=false;
+    }
+
+    private void clearEditor() {
+        boolean previous=refreshing; refreshing=true;
+        if(historyTable!=null) historyTable.clearSelection();
+        if(editDisplay!=null){foods.removeItem(editDisplay);editDisplay=null;}
+        editing=-1; foods.setEnabled(true); quantity.setEnabled(true); reason.setEnabled(true); price.setEnabled(true);
+        if(foods.getItemCount()>0) foods.setSelectedIndex(0);
+        quantity.setValue(1); reason.setSelectedIndex(0); price.setText("0.00");
+        usedButton.setEnabled(historyReady); wastedButton.setEnabled(historyReady); updateButton.setEnabled(false);
+        refreshing=previous;
+    }
+    private void selectHistory() {
+        int row=historyTable.getSelectedRow();
+        if(row<0){clearEditor();return;}
+        if(editDisplay!=null){foods.removeItem(editDisplay);editDisplay=null;}
+        editing=historyTable.convertRowIndexToModel(row);
+        UsageRecord r=tracker.getRecord(editing); LocalDate expiry=batchDates.get(r);
+        FoodItem stock=expiry==null?null:inventory.searchFood(r.getFoodName(),expiry);
+        editDisplay=new FoodItem(r.getFoodName(),stock==null?0:stock.getQuantity(),expiry);
+        foods.addItem(editDisplay); foods.setSelectedItem(editDisplay); foods.setEnabled(false);
+        quantity.setValue(r.getQuantity());
+        boolean waste=r instanceof WastedRecord;
+        reason.setSelectedItem(waste?((WastedRecord)r).getReason():"EXPIRED");
+        price.setText(waste?Double.toString(((WastedRecord)r).getPrice()):"0.00");
+        boolean editable=historyReady && expiry!=null && !(r instanceof DonationRecord);
+        quantity.setEnabled(editable); reason.setEnabled(editable&&waste); price.setEnabled(editable&&waste);
+        usedButton.setEnabled(false); wastedButton.setEnabled(false); updateButton.setEnabled(editable);
+    }
+    private void updateSelected() {
+        try {
+            if(editing<0 || !historyReady) return;
+            quantity.commitEdit();
+            UsageRecord old=tracker.getRecord(editing);
+            LocalDate expiry=batchDates.get(old);
+            int amount=(Integer)quantity.getValue();
+            boolean waste=old instanceof WastedRecord;
+            double unit=waste?Double.parseDouble(price.getText().trim()):0;
+            UsageRecord replacement=WasteRecordEditor.update(inventory,tracker,batchDates,editing,amount,unit,(String)reason.getSelectedItem());
+            inventoryChanged.run(); refresh();
+        } catch(Exception ex){JOptionPane.showMessageDialog(this,InventoryLanguage.t(ex.getMessage()),InventoryLanguage.t("Cannot record"),JOptionPane.WARNING_MESSAGE);}
     }
 
     private void removeRecord(JTable table) {
@@ -292,6 +400,7 @@ public class WasteTrackerPanel extends JPanel {
 
     private void record(boolean wasted) {
         try {
+            if(editing>=0) return;
             if (!historyReady) throw new IllegalArgumentException(InventoryLanguage.t("Waste history is unavailable."));
             FoodItem selected=(FoodItem)foods.getSelectedItem();
             if(selected==null) throw new IllegalArgumentException(InventoryLanguage.t("Select a food batch first."));
