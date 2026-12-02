@@ -57,6 +57,7 @@ public class MainFrame extends JFrame {
         workspace.add(new HeaderPanel(), BorderLayout.NORTH);
         CardLayout cards = new CardLayout();
         JPanel pages = new JPanel(cards);
+        pages.setBackground(Theme.BACKGROUND);
         pages.add(workspace, "inventory");
         wastePanel = new WasteTrackerPanel(inventory, this::refreshTable);
         pages.add(wastePanel, "waste");

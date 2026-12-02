@@ -42,8 +42,8 @@ public class DashboardPanel extends JPanel {
                               Color accent, Color pastel, int iconType) {
         RoundedPanel card = new RoundedPanel(pastel, 24);
         card.setLayout(new BorderLayout());
-        card.setPreferredSize(new Dimension(180, 145));
-        card.setBorder(BorderFactory.createEmptyBorder(15, 18, 15, 12));
+        card.setPreferredSize(new Dimension(180, 92));
+        card.setBorder(BorderFactory.createEmptyBorder(6, 12, 8, 8));
 
         JPanel content = new JPanel(new GridBagLayout());
         content.setOpaque(false);
@@ -52,9 +52,9 @@ public class DashboardPanel extends JPanel {
         gbc.gridx = 0;
         gbc.gridy = 0;
         gbc.anchor = GridBagConstraints.CENTER;
-        gbc.insets = new Insets(0, 0, 0, 14);
+        gbc.insets = new Insets(0, 0, 0, 9);
         IconDrawing icon = new IconDrawing(accent, iconType);
-        icon.setPreferredSize(new Dimension(48, 48));
+        icon.setPreferredSize(new Dimension(36, 36));
         content.add(icon, gbc);
 
         JPanel text = new JPanel();
@@ -62,15 +62,15 @@ public class DashboardPanel extends JPanel {
         text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
 
         JLabel heading = new JLabel(title);
-        heading.setFont(new Font("Segoe UI", Font.BOLD, 15));
+        heading.setFont(new Font("Segoe UI", Font.BOLD, 14));
         heading.setForeground(Theme.DARK_GREEN);
         heading.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        number.setFont(new Font("Segoe UI", Font.BOLD, 39));
+        number.setFont(new Font("Segoe UI", Font.BOLD, 28));
         number.setForeground(accent);
         number.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        detail.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        detail.setFont(new Font("Segoe UI", Font.PLAIN, 11));
         detail.setForeground(new Color(55, 68, 62));
         detail.setAlignmentX(Component.LEFT_ALIGNMENT);
 

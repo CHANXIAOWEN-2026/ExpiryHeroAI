@@ -63,13 +63,11 @@ public class FoodFormPanel extends JPanel {
 
         quantitySpinner.setFont(new Font("Segoe UI", Font.PLAIN, 14));
         quantitySpinner.setPreferredSize(new Dimension(100, 42));
-        quantitySpinner.setBorder(new CompoundBorder(
-                new RoundedBorder(18, LINE),
-                BorderFactory.createEmptyBorder(1, 5, 1, 3)));
+        quantitySpinner.setBorder(BorderFactory.createLineBorder(Theme.BORDER));
         if (quantitySpinner.getEditor() instanceof JSpinner.DefaultEditor) {
             JFormattedTextField input = ((JSpinner.DefaultEditor) quantitySpinner.getEditor()).getTextField();
             input.setFont(new Font("Segoe UI", Font.PLAIN, 14));
-            input.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 5));
+            input.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 0));
         }
 
         JButton calendarButton = new RoundedButton("Choose Date");
@@ -221,7 +219,7 @@ public class FoodFormPanel extends JPanel {
         expiryField.setText("");
     }
 
-    // Rounded outline for text fields and quantity spinner.
+    // Rounded outline for text fields.
     private static class RoundedBorder extends AbstractBorder {
         private final int radius;
         private final Color color;
