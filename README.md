@@ -36,7 +36,8 @@ The key is stored locally and is not included in this submission.
 | `src/expiryheroai/` | AI features (AIFeature hierarchy), ILMU client, array-based helpers |
 | `test/` | standalone test programs (compile separately before running) |
 | `data/` | `inventory.txt`, `waste_history.txt`, `settings.properties` (sample data, reloaded on start) |
-| `ai_log.txt`, `share_list.txt` | files written by the AI features |
+| `ai_log.txt` | AI interaction logs (created at runtime when applicable AI features are used) |
+| `share_list.txt` | Community food-sharing records (created at runtime when applicable sharing features are used) |
 
 ## Backend rules (summary)
 Plain arrays with counters only (no Java Collections), an abstract `UsageRecord` and `AIFeature`
