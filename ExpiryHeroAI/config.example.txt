@@ -1,0 +1,2 @@
+MODEL=ilmu-mini-v3.3
+API_KEY=

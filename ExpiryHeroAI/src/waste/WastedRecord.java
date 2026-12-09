@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package waste;
 
 /**
@@ -10,7 +6,7 @@ package waste;
  */
 public class WastedRecord extends UsageRecord {
     private double price;
-    private String reason;   // 例如 EXPIRED / SPOILED / LEFTOVER
+    private String reason;   // e.g. EXPIRED / SPOILED / LEFTOVER
 
     public WastedRecord(String foodName, int quantity, String date,
                         double price, String reason) {

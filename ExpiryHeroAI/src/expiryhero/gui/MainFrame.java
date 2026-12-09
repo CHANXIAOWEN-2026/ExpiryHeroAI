@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package expiryhero.gui;
 /**
  *
@@ -344,19 +340,10 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
     private void addFood() {
         try {
             String name = foodFormPanel.getFoodName();
-            if (name.isEmpty()) {
-                throw new InvalidFoodException(InventoryLanguage.t("Food name cannot be empty."));
-            }
             int quantity = Integer.parseInt(foodFormPanel.getQuantityText());
-            if (quantity <= 0) {
-                throw new InvalidFoodException(InventoryLanguage.t("Quantity must be greater than zero."));
-            }
             LocalDate expiryDate = LocalDate.parse(foodFormPanel.getExpiryText());
-            FoodItem existing = inventory.searchFood(name, expiryDate);
-            if (existing != null && (long) existing.getQuantity() + quantity > Integer.MAX_VALUE) {
-                throw new InvalidFoodException(InventoryLanguage.t("Quantity is too large."));
-            }
-            if (!inventory.addFood(new FoodItem(name, quantity, expiryDate))) {
+            // Rules are enforced by the backend (FoodItem.validate / InventoryManager.addFood).
+            if (!inventory.addFood(name, quantity, expiryDate)) {
                 JOptionPane.showMessageDialog(this, InventoryLanguage.t("Inventory is full (100 records)."));
                 return;
             }
@@ -370,7 +357,7 @@ JButton check = makeButton("Check Expiry", new Color(18, 91, 191));
             JOptionPane.showMessageDialog(this,
                     InventoryLanguage.t("Please use YYYY-MM-DD for expiry date."));
         } catch (InvalidFoodException ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage());
+            JOptionPane.showMessageDialog(this, InventoryLanguage.t(ex.getMessage()));
         }
     }
 

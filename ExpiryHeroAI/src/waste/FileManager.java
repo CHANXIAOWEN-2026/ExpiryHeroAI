@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package waste;
 
 /**
@@ -12,7 +8,7 @@ import java.io.*;
 
 public class FileManager {
 
-    // 保存：把每条记录变成一行文字，写进文件
+    // Save: turn every record into one text line and write it to the file
     public static void save(WasteTracker tracker, String filename) throws DataFileException {
         try (PrintWriter out = new PrintWriter(new FileWriter(filename))) {
             for (int i = 0; i < tracker.getCount(); i++) {
@@ -23,11 +19,11 @@ public class FileManager {
         }
     }
 
-    // 读取：一行一行读，拆开，变回对象，放进 tracker
+    // Load: read line by line, split, rebuild each object and put it in the tracker
     public static void load(WasteTracker tracker, String filename) throws DataFileException {
         File file = new File(filename);
         if (!file.exists()) {
-            return;   // 第一次运行还没有文件，这是正常的
+            return;   // First run: the file does not exist yet, which is normal
         }
 
         try (BufferedReader in = new BufferedReader(new FileReader(file))) {
@@ -36,7 +32,7 @@ public class FileManager {
             while ((line = in.readLine()) != null) {
                 lineNo++;
                 if (line.trim().isEmpty()) {
-                    continue;   // 跳过空行
+                    continue;   // skip blank lines
                 }
                 tracker.addRecord(parseLine(line, lineNo));
             }
@@ -47,7 +43,7 @@ public class FileManager {
         }
     }
 
-    // 把一行文字变回 UsedRecord 或 WastedRecord
+    // Turn one text line back into a UsedRecord or WastedRecord
     private static UsageRecord parseLine(String line, int lineNo) throws DataFileException {
         String[] p = line.split("\\|");
         try {

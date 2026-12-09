@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package waste;
 
 /**
@@ -9,10 +5,10 @@ package waste;
  * @author LI SHAN
  */
 public class WasteTracker {
-    private UsageRecord[] records = new UsageRecord[2];  // 故意设很小，方便测试扩容
+    private UsageRecord[] records = new UsageRecord[2];  // deliberately small so growth is easy to test
     private int count = 0;
 
-    // 添加记录：先检查数据，再放进数组
+    // Add a record: validate first, then store it in the array
     public void addRecord(UsageRecord r) throws InvalidRecordException {
         if (r == null) {
             throw new InvalidRecordException("Record cannot be null");
@@ -30,7 +26,7 @@ public class WasteTracker {
         records[count++] = r;
     }
 
-    // 数组满了：造一个两倍大的新数组，把旧数据抄过去
+    // Array full: make a new array twice as big and copy the old data over
     private void grow() {
         UsageRecord[] bigger = new UsageRecord[records.length * 2];
         for (int i = 0; i < count; i++) {
@@ -60,7 +56,7 @@ public class WasteTracker {
         return records[index];
     }
 
-    // 统计：某种类型有几条记录
+    // Statistics: number of records of one type
     public int countByType(String type) {
         int result = 0;
         for (int i = 0; i < count; i++) {
@@ -71,7 +67,7 @@ public class WasteTracker {
         return result;
     }
 
-    // 统计：浪费的总金额（单价 × 数量）
+    // Statistics: total waste cost (unit price x quantity)
     public double getTotalWasteCost() {
         double total = 0;
         for (int i = 0; i < count; i++) {
@@ -82,7 +78,7 @@ public class WasteTracker {
         }
         return total;
     }
-        // 某种类型（USED / WASTED）的物品总数量
+        // Total quantity of one type (USED / WASTED)
     public int getTotalQuantityByType(String type) {
         int total = 0;
         for (int i = 0; i < count; i++) {
@@ -93,17 +89,17 @@ public class WasteTracker {
         return total;
     }
 
-    // 浪费率 = 浪费数量 / (用掉 + 浪费) × 100
+    // Waste rate = wasted / (used + wasted) x 100
     public double getWasteRate() {
         int used = getTotalQuantityByType("USED");
         int wasted = getTotalQuantityByType("WASTED");
         if (used + wasted == 0) {
-            return 0;   // 没有数据，避免除以 0
+            return 0;   // no data: avoid dividing by 0
         }
         return wasted * 100.0 / (used + wasted);
     }
 
-    // 某个原因（EXPIRED / SPOILED / LEFTOVER）的浪费数量
+    // Wasted quantity for one reason (EXPIRED / SPOILED / LEFTOVER)
     public int getWasteQuantityByReason(String reason) {
         int total = 0;
         for (int i = 0; i < count; i++) {
@@ -117,15 +113,15 @@ public class WasteTracker {
         return total;
     }
 
-    // 浪费最多的食物，返回例如 "Bread (3)"
+    // Most wasted food, returns e.g. "Bread (3)"
     public String getMostWastedFood() {
-        String[] names = new String[count];   // 平行数组：名字
-        int[] totals = new int[count];        // 平行数组：对应的浪费数量
-        int n = 0;                            // 目前出现过几种食物
+        String[] names = new String[count];   // parallel array: names
+        int[] totals = new int[count];        // parallel array: matching wasted totals
+        int n = 0;                            // how many different foods seen so far
 
         for (int i = 0; i < count; i++) {
             if (records[i] instanceof WastedRecord) {
-                // 先找这个食物名是否已经出现过
+                // first check whether this food name was already seen
                 int pos = -1;
                 for (int j = 0; j < n; j++) {
                     if (names[j].equalsIgnoreCase(records[i].getFoodName())) {
@@ -133,7 +129,7 @@ public class WasteTracker {
                         break;
                     }
                 }
-                // 没出现过就新增一格
+                // not seen before: add a new slot
                 if (pos == -1) {
                     names[n] = records[i].getFoodName();
                     pos = n;
@@ -155,7 +151,7 @@ public class WasteTracker {
         return names[best] + " (" + totals[best] + ")";
     }
 
-    // 整份报告，返回一段文字，由 GUI 决定怎么显示
+    // Whole report as text; the GUI decides how to display it
     public String generateReport() {
         StringBuilder sb = new StringBuilder();
         sb.append("===== Waste Report =====\n");

@@ -1,13 +1,10 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package expiryhero.model;
 
 /**
  *
  * @author Chan Xiao Wen = 404 ERROR
  */
+import expiryhero.exception.InvalidFoodException;
 import java.time.LocalDate;
 public class InventoryManager {
     private FoodItem[] items;
@@ -19,15 +16,36 @@ public class InventoryManager {
     }
 
     // Add food
+    /**
+     * Validates the input, then adds (or merges) the food batch.
+     * @return false when all 100 slots are used
+     * @throws InvalidFoodException empty name, quantity at or below zero, or merged quantity too large
+     */
+    public boolean addFood(String name, int quantity, LocalDate expiryDate) throws InvalidFoodException {
+        FoodItem.validate(name, quantity, expiryDate);
+        FoodItem existing = searchFood(name, expiryDate);
+        if (existing != null && (long) existing.getQuantity() + quantity > Integer.MAX_VALUE) {
+            throw new InvalidFoodException("Quantity is too large.");
+        }
+        return addFood(new FoodItem(name, quantity, expiryDate));
+    }
+
     public boolean addFood(FoodItem item) {
+        if (item == null) return false;
+        try {
+            FoodItem.validate(item.getName(), item.getQuantity(), item.getExpiryDate());
+        } catch (InvalidFoodException ex) {
+            return false;
+        }
 
         for (int i = 0; i < count; i++) {
 
             if (items[i].getName().equalsIgnoreCase(item.getName())
                     && items[i].getExpiryDate().equals(item.getExpiryDate())) {
 
-                int newQuantity = items[i].getQuantity()
-                        + item.getQuantity();
+                long total = (long) items[i].getQuantity() + item.getQuantity();
+                if (total > Integer.MAX_VALUE) return false;
+                int newQuantity = (int) total;
 
                 items[i].setQuantity(newQuantity);
 
@@ -98,6 +116,7 @@ public class InventoryManager {
     // Update quantity by name and expiry date
     public boolean updateQuantity(String name, LocalDate expiryDate,
             int newQuantity) {
+        if (newQuantity <= 0) return false;
 
         for (int i = 0; i < count; i++) {
 

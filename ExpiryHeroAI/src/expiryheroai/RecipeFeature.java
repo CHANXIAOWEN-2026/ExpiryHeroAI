@@ -3,7 +3,6 @@ import expiryheroai.RecipeArrays.*;
 
 import expiryhero.model.FoodItem;
 import java.util.Locale;
-import java.util.*;
 import java.math.BigDecimal;
 
 /** Module owner: Yj. Selects up to three use-first batches and offers a meal. */
@@ -44,12 +43,24 @@ public class RecipeFeature extends AIFeature {
         return "Recipe";
     }
 
+    /** Keeps only the batches the user ticked as preferred ingredients (plain loop). */
+    private FoodItem[] onlyPreferred(FoodItem[] source) {
+        FoodItem[] kept = new FoodItem[source.length];
+        int n = 0;
+        for (FoodItem x : source) {
+            if (preferences.preferred().contains(x.getName().trim().toLowerCase(Locale.ROOT))) {
+                kept[n++] = x;
+            }
+        }
+        return java.util.Arrays.copyOf(kept, n);
+    }
+
     /** Prepare the eligible lots before trying either the online or the local recipe. */
     @Override
     protected String buildPrompt() {
         // Both recipe and sharing follow the expiry status used by the inventory.
         lots = eligibleLots(inventory, mode, ingredientLanguage());
-        if (preferences.pantry == RecipePreferences.Pantry.SELECTED && !preferences.preferred().isEmpty()) lots = java.util.Arrays.stream(lots).filter(x -> preferences.preferred().contains(x.getName().trim().toLowerCase(Locale.ROOT))).toArray(FoodItem[]::new);
+        if (preferences.pantry == RecipePreferences.Pantry.SELECTED && !preferences.preferred().isEmpty()) lots = onlyPreferred(lots);
         Unique<String> eligible=new Unique<>(); for(FoodItem f:lots)eligible.add(f.getName().trim().toLowerCase(Locale.ROOT));
         if(!eligible.containsAll(preferences.preferred()))throw new IllegalArgumentException("Preferred ingredients are no longer available. Review your selection.");
         if (lots.length == 0) {

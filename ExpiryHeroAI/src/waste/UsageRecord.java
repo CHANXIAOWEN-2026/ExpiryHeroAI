@@ -1,7 +1,3 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package waste;
 
 /**
@@ -11,7 +7,7 @@ package waste;
 public abstract class UsageRecord {
     protected String foodName;
     protected int quantity;
-    protected String date;   // 格式：2026-11-23
+    protected String date;   // format: 2026-11-23
 
     public UsageRecord(String foodName, int quantity, String date) {
         this.foodName = foodName;
@@ -19,8 +15,8 @@ public abstract class UsageRecord {
         this.date = date;
     }
 
-    public abstract String getType();         // 子类必须自己实现
-    public abstract String toFileString();    // 子类决定怎么写进文件
+    public abstract String getType();         // each subclass must implement this
+    public abstract String toFileString();    // each subclass decides how it is written to the file
 
     public String getFoodName() { 
         return foodName; 

@@ -41,13 +41,25 @@ public class ShareMessageFeature extends AIFeature {
         return "Community share";
     }
 
+    /** Keeps only in-date batches that still have stock (plain loop, no Stream API). */
+    private static FoodItem[] inDateStock(FoodItem[] stock) {
+        FoodItem[] kept = new FoodItem[stock.length];
+        int n = 0;
+        for (FoodItem f : stock) {
+            if (f.getQuantity() > 0 && f.getDaysUntilExpiry() >= 0) {
+                kept[n++] = f;
+            }
+        }
+        return java.util.Arrays.copyOf(kept, n);
+    }
+
     /** Ask for an English draft using only the earliest eligible lots. */
     @Override
     protected String buildPrompt() {
         if (audience.isEmpty()) {
             throw new IllegalArgumentException("Choose who the sharing message is for.");
         }
-        lots = explicitSelection ? java.util.Arrays.stream(inventory).filter(f -> f.getQuantity()>0 && f.getDaysUntilExpiry()>=0).toArray(FoodItem[]::new) : expiringLots(inventory);
+        lots = explicitSelection ? inDateStock(inventory) : expiringLots(inventory);
         if (lots.length == 0) {
             return "";
         }

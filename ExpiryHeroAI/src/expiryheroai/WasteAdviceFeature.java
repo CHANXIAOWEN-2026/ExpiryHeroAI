@@ -40,7 +40,7 @@ public class WasteAdviceFeature extends AIFeature {
         WasteTracker all = live == null ? new WasteTracker() : live;
         WasteTracker recent = new WasteTracker();
         try {
-            if (live == null) FileManager.load(all, "waste.txt");
+            if (live == null) FileManager.loadHistory(all, new waste.BatchDates(), java.nio.file.Paths.get("data", "waste_history.txt"));
             LocalDate today = LocalDate.now();
             LocalDate first = today.minusDays(6);
             for (int i = 0; i < all.getCount(); i++) {
@@ -52,12 +52,12 @@ public class WasteAdviceFeature extends AIFeature {
                 }
             }
         } catch (DataFileException error) {
-            throw new IOException("Check waste.txt: " + error.getMessage(), error);
+            throw new IOException("Check data/waste_history.txt: " + error.getMessage(), error);
         } catch (InvalidRecordException error) {
-            throw new IOException("Invalid record in waste.txt: " + error.getMessage(), error);
+            throw new IOException("Invalid record in data/waste_history.txt: " + error.getMessage(), error);
         } catch (ArrayIndexOutOfBoundsException error) {
             // A row containing only separators has no fields for LS's file reader.
-            throw new IOException("Check waste.txt for a row containing only | separators.", error);
+            throw new IOException("Check data/waste_history.txt for a row containing only | separators.", error);
         }
         return recent;
     }
@@ -68,7 +68,7 @@ public class WasteAdviceFeature extends AIFeature {
             return LocalDate.parse(record.getDate());
         } catch (DateTimeParseException error) {
             throw new IOException("Invalid date for " + record.getFoodName()
-                    + " in waste.txt. Use YYYY-MM-DD.", error);
+                    + " in data/waste_history.txt. Use YYYY-MM-DD.", error);
         }
     }
 
@@ -79,7 +79,7 @@ public class WasteAdviceFeature extends AIFeature {
             double price = discarded.getPrice();
             if (!Double.isFinite(price) || price < 0) {
                 throw new IOException("Invalid waste price for " + record.getFoodName()
-                        + " in waste.txt. Use a non-negative RM amount.");
+                        + " in data/waste_history.txt. Use a non-negative RM amount.");
             }
         }
     }

@@ -1,7 +1,8 @@
 package expiryheroai;
 import expiryheroai.RecipeArrays.*;
 import expiryhero.model.FoodItem;
-import java.util.*;
+import java.util.Comparator;
+import java.util.Locale;
 /** Strict, dependency-free structured recipe parser. */
 public final class RecipePlan {
  public String title, description, tip, difficulty; public int minutes, servings;
