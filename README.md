@@ -6,6 +6,26 @@ A desktop app (Java backend + Java Swing GUI) that tracks groceries and expiry d
 records used / wasted / donated food, and uses the ILMU AI model for recipes, waste
 advice and sharing / donation messages. Without an API key, supported AI features provide local fallback answers; online search and live AI generation require connectivity.
 
+## Final Hackathon Submission
+**Group:** G43 – 404 Error  
+**Track:** Track 7 – Community & Social Impact  
+**Course:** WIX1002 Fundamentals of Programming  
+**Institution:** Universiti Malaya
+
+All final submission deliverables are available under
+[GitHub Releases](../../releases/latest).
+
+| Deliverable | Description |
+|---|---|
+| Source Code | Complete Java and NetBeans project (.zip) |
+| Project Report | Final project documentation (.pdf) |
+| Video Presentation | Project explanation and demonstration (.mp4) |
+
+The original Java source code is also available in the
+`ExpiryHeroAI` project folder on the main branch.
+
+[Download Final Submission Files](../../releases/latest)
+
 ## Requirements
 * JDK 17 or newer (tested on JDK 21). No external libraries are needed.
 
